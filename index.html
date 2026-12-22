@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lantern</title>
+<style>
+  :root {
+    --bg:#0b0a09; --card:#15120e; --ink:#e8dcc6; --soft:#a99f8c;
+    --accent:#e3ad62; --border:#2a241d; --bad:#c4553f; --good:#7fb069;
+    --muted-foreground:#8a8172;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 14px; line-height:1.4; min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding: calc(14px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  }
+  header { width:100%; max-width: 600px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
+  h1 { font-size: 20px; letter-spacing: 0.32em; margin:0; font-weight:600; color:var(--accent); text-transform:uppercase; }
+  .sub { color:var(--soft); font-size:12px; text-align:right; }
+  .hud { width:100%; max-width:600px; display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:13px; min-height:20px; }
+  .hud .left { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .hud .right { display:flex; gap:10px; align-items:center; color:var(--soft); }
+  .hearts span { display:inline-block; width:10px; height:10px; margin-right:4px; transform:rotate(45deg); background:var(--bad); box-shadow:0 0 6px rgba(196,85,63,.6); }
+  .hearts span { box-sizing:border-box; }
+  /* empty pips are hollow, not just greyer: health reads without colour */
+  .hearts span.empty { background:transparent; border:1px solid #4a3f33; box-shadow:none; }
+  .torch { color:var(--accent); letter-spacing:1px; }
+  .torch .dim { color:var(--bad); letter-spacing:.06em; }
+  .torch .pips { letter-spacing:1px; }
+  .torch .pips.low { animation: lowPulse 1.1s ease-in-out infinite; }
+  @keyframes lowPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+  .torch .hooded { color:#9fb4c8; font-size:11px; letter-spacing:.06em; border:1px solid #3a4654; border-radius:3px; padding:1px 4px; vertical-align:1px; }
+  #stage { position:relative; width:100%; max-width:600px; }
+  canvas { display:block; width:100%; height:auto; image-rendering: pixelated; border:1px solid var(--border); border-radius:6px; background:#050403;
+           box-shadow: 0 0 60px rgba(227,173,98,.06) inset, 0 10px 40px rgba(0,0,0,.6); }
+  #msg { width:100%; max-width:600px; margin-top:8px; min-height:20px; color:var(--soft); font-size:13px; }
+  #msg b { color:var(--accent); font-weight:600; }
+  #help { width:100%; max-width:600px; margin-top:8px; color:#a1977f; font-size:12px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  #legend { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  #legend i { display:inline-block; margin-right:5px; vertical-align:middle; background:var(--c); }
+  #legend .you { width:9px; height:9px; border-radius:50%; }
+  #legend .exit { width:8px; height:8px; background:transparent; border:2px solid var(--c); }
+  #legend .walker { width:9px; height:9px; border-radius:2px; }
+  #legend .stalker { width:5px; height:11px; border-radius:3px; }
+  #legend .oil { width:8px; height:8px; border-radius:50%; border:2px solid var(--c); background:transparent; }
+  #legend .pale { width:6px; height:12px; border-radius:50% 50% 40% 40%; }
+  #legend .moth { width:12px; height:7px; border-radius:50% 50% 20% 20%; }
+  #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:12px; background:rgba(5,4,3,.74); border-radius:6px; backdrop-filter: blur(1.5px); overflow:auto; }
+  #overlay.hidden { display:none; }
+  #overlay.at-title { align-items:flex-end; background:linear-gradient(to bottom, rgba(5,4,3,.18) 0%, rgba(5,4,3,.72) 30%, rgba(5,4,3,.93) 55%, rgba(5,4,3,.95) 100%); backdrop-filter:none; padding-bottom:16px; }
+  #overlay .panel { animation: panelIn .26s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes panelIn { from { opacity:0; transform:translateY(8px) scale(.985); } to { opacity:1; transform:none; } }
+  .panel { text-align:left; padding: 22px 24px; max-width: 430px; max-height:100%; overflow:auto; background:rgba(18,14,10,0.94); border:1px solid var(--border); border-radius:8px; box-shadow:0 18px 60px rgba(0,0,0,.6); }
+  .panel h2 { margin:0 0 8px; font-size:22px; letter-spacing:.26em; color:var(--accent); text-transform:uppercase; }
+  .panel p { margin:6px 0; color:var(--ink); }
+  .panel .small { color:#bcb19c; font-size:12.5px; }
+  .panel .lead { font-size:16px; color:var(--ink); margin-bottom:10px; }
+  .panel .hintline { margin-top:10px; }
+  .panel .stats { margin:12px 0; color:var(--accent); font-size:13px; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .panel .stats span { white-space:nowrap; }
+  .panel .record { color:#a1977f; margin-top:8px; }
+  .panel .record .num { color:var(--accent); font-variant-numeric:tabular-nums; }
+  .panel .btnrow { display:flex; gap:8px; justify-content:center; flex-wrap:nowrap; }
+  .panel .btnrow button { margin:16px 0 0; padding:11px 16px; font-size:13px; letter-spacing:.04em; white-space:nowrap; }
+  .panel .btnrow button.ghost { margin-left:0; }
+  .panel button { display:block; margin:18px auto 0; background:var(--accent); color:#1a140c; border:0; padding:12px 26px; min-height:46px; font:inherit; font-weight:700; font-size:15px; letter-spacing:.08em; border-radius:4px; cursor:pointer; }
+  .panel button:hover { filter:brightness(1.1); }
+  .panel button.ghost { background:transparent; color:var(--soft); border:1px solid var(--border); margin-left:8px; }
+  kbd { border:1px solid var(--border); border-bottom-width:2px; border-radius:3px; padding:0 4px; color:var(--soft); font-size:11px; }
+  body.shake { animation: shake .22s linear; }
+  .hearts.pop { animation: heartsPop .32s ease-out; }
+  @keyframes heartsPop { 0%{transform:scale(1.18); filter:brightness(1.8) saturate(1.4)} 100%{transform:scale(1); filter:none} }
+  @keyframes shake { 0%,100%{transform:translate(0)} 25%{transform:translate(-4px,2px)} 50%{transform:translate(4px,-2px)} 75%{transform:translate(-2px,-1px)} }
+  #pad { display:none; width:100%; max-width:600px; margin-top:10px; gap:8px; align-items:center; justify-content:space-between; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  #pad .dpad { display:grid; grid-template-columns:repeat(3, 48px); grid-template-rows:repeat(3, 48px); gap:4px; }
+  #pad .side button { min-height:48px; min-width:64px; }
+  #pad button { background:rgba(30,24,18,.9); border:1px solid var(--border); color:var(--ink); font:inherit; font-size:16px; border-radius:6px; cursor:pointer; touch-action:none; }
+  #pad button:active { background:rgba(227,173,98,.28); }
+  #pad .dpad button:nth-child(1) { grid-area:1/2; } #pad .dpad button:nth-child(2) { grid-area:2/1; }
+  #pad .dpad button:nth-child(3) { grid-area:2/2; } #pad .dpad button:nth-child(4) { grid-area:2/3; } #pad .dpad button:nth-child(5) { grid-area:3/2; }
+  #pad .side { display:flex; flex-direction:column; gap:8px; }
+  #pad .side button { padding:10px 14px; font-size:12px; letter-spacing:.08em; }
+  /* focus rings, for keyboard users */
+  button:focus-visible, #pad button:focus-visible, .panel button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .panel button.ghost:focus-visible { outline-color:var(--ink); }
+  @media (orientation: landscape) and (max-height: 520px) {
+    /* landscape phone: map left at viewport height, controls stack beside it */
+    body { display:grid; align-items:start; column-gap:12px; row-gap:4px;
+           grid-template-columns:auto minmax(0,1fr);
+           grid-template-rows:auto auto minmax(0,1fr) auto;
+           grid-template-areas:"head head" "hud hud" "stage pad" "msg msg";
+           padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+    header { grid-area:head; margin-bottom:2px; }
+    .hud { grid-area:hud; max-width:none; margin-bottom:4px; }
+    #stage { grid-area:stage; width:auto; max-width:none; }
+    #stage canvas { height:calc(100vh - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width:auto; max-width:none; }
+    #pad { grid-area:pad; width:auto; max-width:none; margin-top:0; display:flex; flex-direction:column; align-items:flex-start; }
+    #pad .side { flex-direction:row; }
+    #msg { grid-area:msg; width:auto; max-width:none; margin-top:0; min-height:18px; }
+    #help { display:none; }
+  }
+  @media (pointer: coarse), (max-width: 720px) { #pad { display:flex; } #help { display:none; } .panel button { min-height:48px; padding:14px 26px; font-size:16px; } .panel btnrow button { font-size:14px; } .panel .small { font-size:13px; } }
+  @media (max-width: 520px) { .sub { display:none; } .hud { font-size:12px; } body { padding:8px 8px 14px; } }
+  @media (prefers-reduced-motion: reduce) {
+    #overlay .panel, .hearts.pop, .torch .pips.low { animation: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lantern</h1>
+  <div class="sub">one light in the dark.<br>keep it, and get out.</div>
+</header>
+<div class="hud">
+  <div class="left">
+    <span class="hearts" id="hearts"></span>
+    <span class="torch" id="torch"></span>
+  </div>
+  <div class="right">
+    <span id="floor"></span>
+    <span id="turn"></span>
+  </div>
+</div>
+<div id="stage">
+  <canvas id="game" width="600" height="800" role="img" aria-label="Lantern dungeon map"></canvas>
+  <div id="overlay" class="hidden"></div>
+</div>
+<div id="msg" aria-live="polite"></div>
+<div id="pad">
+  <div class="dpad">
+    <button data-act="up" aria-label="up">&#9650;</button>
+    <button data-act="left" aria-label="left">&#9664;</button>
+    <button data-act="wait" aria-label="wait">&#8226;</button>
+    <button data-act="right" aria-label="right">&#9654;</button>
+    <button data-act="down" aria-label="down">&#9660;</button>
+  </div>
+  <div class="side">
+    <button data-act="hood">HOOD</button>
+    <button data-act="sound">SOUND</button>
+  </div>
+</div>
+<div id="help">
+  <div><kbd>wasd</kbd>/<kbd>arrows</kbd> move &nbsp; <kbd>.</kbd> listen &nbsp; <kbd>h</kbd> hood &nbsp; <kbd>r</kbd> new run &nbsp; <kbd>m</kbd> sound</div>
+  <div id="legend">
+    <span><i class="you" style="--c:#e3ad62"></i>you</span>
+    <span><i class="exit" style="--c:#cfd6d2"></i>stairs</span>
+    <span><i class="walker" style="--c:#c4553f"></i>walker</span>
+    <span><i class="stalker" style="--c:#7fb069"></i>stalker</span>
+    <span><i class="pale" style="--c:#c9c4b6"></i>pale</span>
+    <span><i class="moth" style="--c:#cfc7b3"></i>moth</span>
+    <span><i class="oil" style="--c:#e3ad62"></i>oil</span>
+  </div>
+</div>
+<script>
+'use strict';
+// ─────────────────────────────────────────────────────────────
+// LANTERN — a small turn-based roguelike.
+// One light source. Things in the dark. Keep the lantern lit.
+// ─────────────────────────────────────────────────────────────
+
+const W = 15, H = 20;            // grid, portrait
+const CELL = 40;                 // canvas px per cell
+const CW = W * CELL, CH = H * CELL;
+
+const STEPS = {
+  w: [0,-1], a: [-1,0], s: [0,1], d: [1,0],
+  ArrowUp: [0,-1], ArrowLeft: [-1,0], ArrowDown: [0,1], ArrowRight: [1,0],
+};
+const K = { WALKER: "walker", STALKER: "stalker", PALE: "pale", MOTH: "moth", OIL: "oil" };
+const FLOORS = 5;
+const SHADE_R = 3.2;          // hooded lantern radius
+const SIGHT = 6;              // (legacy) how far a walker notices an unhooded lantern at full strength
+let SEAL_COST = 20;           // floor 5's stair is sealed in iron and drinks this much oil to open
+let WALKER_CADENCE = 2;       // rounds a walker waits between steps (2 = every other round)
+let FLOOR_REFILL = 22;        // oil the lantern is raised to (never lowered) when you reach a new floor
+let OIL_GAIN = 22;            // oil one flask gives
+let OIL_START = 50;           // oil in the lantern at the start of a run
+let OIL_PER_FLOOR_BASE = 2;   // flasks on a floor = BASE + floor(floorNo / DIV)
+let OIL_PER_FLOOR_DIV = 2;
+let BURN_OPEN = 6;            // an open (unhooded) lantern burns one extra measure every N turns
+let SIGHT_UNHOODED = 6;       // how far a walker notices an open lantern
+
+// Seeded RNG (mulberry32)
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ───────────────────────── game state ─────────────────────────
+let G = null;
+let overlayState = null; // null | 'title' | 'dead' | 'win'
+let msgEl, overlayEl, heartsEl, torchEl, floorEl, turnEl, canvas, ctx;
+
+function cheb(a, b) { return Math.max(Math.abs(a[0]-b[0]), Math.abs(a[1]-b[1])); }
+function dist(a, b) { const dx=a[0]-b[0], dy=a[1]-b[1]; return Math.sqrt(dx*dx+dy*dy); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+const MOVE_MS = 105, WALK_MS = 150, FADE_MS = 260;
+
+// the lantern's reach: shrinks as the oil runs down, and drops hard when hooded
+function lightRadius() {
+  const p = G.player;
+  if (!p.lantern) return 2.3;
+  if (p.shaded) return SHADE_R;
+  const k = clamp((p.torches - 6) / 30, 0, 1);
+  return 4.6 + 3.4 * k;
+}
+function lightRadiusNow() {
+  // the guttering lantern: below ten measures the reach stutters a little
+  const r = lightRadius();
+  const p = G.player;
+  if (p.lantern && p.torches <= 10) return r * (0.94 + 0.06 * Math.sin(performance.now() / 37));
+  return r;
+}
+// 1 = warm full flame, 0 = cold embers. Tints the light and the glow.
+function warmth() {
+  const p = G.player;
+  if (!p.lantern) return 0.12;
+  if (p.shaded) return 0.34;
+  return clamp(0.38 + 0.62 * (p.torches / 36), 0, 1);
+}
+// smooth 1-D value noise, used for the flame's sway
+function vnoise(t, seed) {
+  const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
+  const a = ((Math.imul(i, 374761393) + Math.imul(seed, 668265263)) ^ 0x5f356495) >>> 0;
+  const b = ((Math.imul(i + 1, 374761393) + Math.imul(seed, 668265263)) ^ 0x5f356495) >>> 0;
+  const ha = ((a ^ (a >>> 13)) * 1274126177 >>> 0) / 4294967296;
+  const hb = ((b ^ (b >>> 13)) * 1274126177 >>> 0) / 4294967296;
+  return ha + (hb - ha) * u;
+}
+// layered sway of the flame: slow breath + quicker licking + a little jitter
+function flameFlick(now) {
+  return (vnoise(now / 620, 3) - 0.5) * 0.10 + (vnoise(now / 170, 7) - 0.5) * 0.055 + Math.sin(now / 95) * 0.018;
+}
+
+// where an entity is drawn right now, between its old cell and its new one
+function visPos(e, now, dur) {
+  if (e.ot == null) return [e.x, e.y];
+  const k = clamp((now - e.ot) / dur, 0, 1);
+  return [e.ox + (e.x - e.ox) * easeOut(k), e.oy + (e.y - e.oy) * easeOut(k)];
+}
+function markMove(e, fromX, fromY, now) {
+  e.ox = fromX; e.oy = fromY; e.ot = now;
+}
+
+// ───────────────────────── level generation ─────────────────────────
+function generateFloor(floorNo, seed) {
+  const R = rng(seed);
+  const cells = new Array(W * H).fill('#');
+  const rooms = [];
+  const want = 5 + (floorNo >= 3 ? 1 : 0);
+  let tries = 0;
+  while (rooms.length < want && tries < 500) {
+    tries++;
+    const rw = 3 + Math.floor(R() * 3);
+    const rh = 3 + Math.floor(R() * 2);
+    const rx = 1 + Math.floor(R() * (W - rw - 2));
+    const ry = 1 + Math.floor(R() * (H - rh - 2));
+    const rect = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1) };
+    let overlap = false;
+    for (const o of rooms) {
+      if (rx - 1 < o.x + o.w && rx + rw + 1 > o.x && ry - 1 < o.y + o.h && ry + rh + 1 > o.y) { overlap = true; break; }
+    }
+    if (overlap) continue;
+    rooms.push(rect);
+  }
+  // carve rooms
+  for (const r of rooms)
+    for (let y = r.y; y < r.y + r.h; y++)
+      for (let x = r.x; x < r.x + r.w; x++) cells[y * W + x] = 0;
+  // connect with L-corridors
+  for (let i = 1; i < rooms.length; i++) {
+    carveCorridor(cells, rooms[i-1].cx, rooms[i-1].cy, rooms[i].cx, rooms[i].cy, R);
+  }
+  // extra loops
+  const loops = Math.max(1, Math.floor(rooms.length / 2));
+  for (let i = 0; i < loops; i++) {
+    const a = rooms[Math.floor(R() * rooms.length)], b = rooms[Math.floor(R() * rooms.length)];
+    if (a === b) continue;
+    carveCorridor(cells, a.cx, a.cy, b.cx, b.cy, R);
+  }
+  // pillars: one free-standing column in some rooms. They block sight and movement
+  // and throw wedges of shadow behind them.
+  const inRoom = new Uint8Array(W * H);
+  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) inRoom[y * W + x] = 1;
+  // corridor cells are carved floor that is not inside any room
+  const isCorridor = new Uint8Array(W * H);
+  for (let i = 0; i < cells.length; i++) isCorridor[i] = (cells[i] === 0 && !inRoom[i]) ? 1 : 0;
+  const pillars = new Set();
+  for (const r of rooms) {
+    if (r.w < 4 || r.h < 3) continue;
+    if (R() < 0.2) continue;
+    // interior cells only: one in from every wall, off the centre cell, off any corridor
+    const ok = [];
+    for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
+      if (x === r.cx && y === r.cy) continue;
+      let nearCorridor = false;
+      for (let dy = -1; dy <= 1 && !nearCorridor; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (isCorridor[(y + dy) * W + (x + dx)]) { nearCorridor = true; break; }
+      }
+      if (!nearCorridor) ok.push([x, y]);
+    }
+    if (!ok.length) continue;
+    const [px, py] = ok[Math.floor(R() * ok.length)];
+    pillars.add(py * W + px);
+    cells[py * W + px] = 1;
+  }
+  // never let a pillar break the floor: keep it only if every room centre still connects
+  if (pillars.size) {
+    const reach = (blocked) => {
+      const seen = new Uint8Array(W * H), q = [rooms[0].cy * W + rooms[0].cx]; seen[q[0]] = 1;
+      while (q.length) {
+        const u = q.pop(), x = u % W, y = (u / W) | 0;
+        for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+          const nx = x + dx, ny = y + dy, v = ny * W + nx;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[v] || cells[v] !== 0 || blocked.has(v)) continue;
+          seen[v] = 1; q.push(v);
+        }
+      }
+      return seen;
+    };
+    const seen = reach(new Set());
+    if (rooms.some(r => !seen[r.cy * W + r.cx])) {
+      for (const p of pillars) cells[p] = 0;
+      pillars.clear();
+    }
+  }
+  // convert to tile strings: "." floor, "#" wall
+  const map = [];
+  for (let y = 0; y < H; y++) {
+    let row = "";
+    for (let x = 0; x < W; x++) row += cells[y*W+x] === 0 ? "." : "#";
+    map.push(row);
+  }
+  return { map, rooms, pillars };
+}
+
+function carveCorridor(cells, x1, y1, x2, y2, R) {
+  let x = x1, y = y1;
+  const horizFirst = R() < 0.5;
+  const stepX = () => { while (x !== x2) { x += Math.sign(x2 - x); cells[y*W+x] = 0; } };
+  const stepY = () => { while (y !== y2) { y += Math.sign(y2 - y); cells[y*W+x] = 0; } };
+  if (horizFirst) { stepX(); stepY(); } else { stepY(); stepX(); }
+}
+
+// ───────────────────────── new game ─────────────────────────
+function newGame(seed) {
+  if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
+  G = {
+    seed: seed >>> 0,
+    floor: 1,
+    turn: 0,
+    player: { x: 0, y: 0, hp: 8, torches: OIL_START, torchMax: 60, lantern: true, shaded: false, burnAcc: 0 },
+    enemies: [],
+    items: [],
+    map: [],
+    rooms: [],
+    exit: { x: 0, y: 0 },
+    over: false,
+    won: false,
+    message: "",
+    audioOn: true,
+    fx: [],          // transient visuals
+    embers: [],      // lantern sparks
+    shake: 0,
+    hurt: 0,
+    fade: 0,
+    lastEmber: 0,
+    lastHp: 8,
+    stats: { kills: 0, oil: 0 },
+    taughtPale: false,
+    killedBy: "",
+    heartbeatAt: 0,
+    dust: [],
+    litR: null,
+    deathHold: 0,
+  };
+  buildFloor(G.floor, true);
+  G.card = null;
+  overlayState = 'title';
+  showOverlay();
+  renderAll();
+}
+
+// The title tableau: a fixed seed whose first room sits high in the frame, so the
+// lamp, its room and one flask are visible above the card; creatures kept out.
+const TITLE_SEED = 1;
+function titleScene() {
+  newGame(TITLE_SEED);
+  G.enemies = [];
+  // one oil flask in the starting room keeps the light from being a lonely dot
+  const room = G.rooms.find(r => G.player.x >= r.x && G.player.x < r.x + r.w && G.player.y >= r.y && G.player.y < r.y + r.h) || G.rooms[0];
+  const spots = [];
+  for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
+    if (x === G.player.x && y === G.player.y) continue;
+    if (x === G.exit.x && y === G.exit.y) continue;
+    if (G.map[y][x] !== '#') spots.push([x, y]);
+  }
+  if (spots.length) { const [ox, oy] = spots[Math.floor(spots.length / 2)]; G.items = [{ type: K.OIL, x: ox, y: oy }]; }
+  overlayState = 'title';
+  showOverlay();
+  renderAll();
+}
+
+function buildFloor(floorNo, isStart) {
+  const gen = generateFloor(floorNo, (G.seed * 131 + floorNo * 977) | 0);
+  G.map = gen.map;
+  G.rooms = gen.rooms;
+  G.pillars = gen.pillars;
+  // pick start room = closest room to center? choose the widest room
+  const startRoom = gen.rooms.reduce((best, r) => (r.w * r.h > best.w * best.h ? r : best), gen.rooms[0]);
+  G.player.x = startRoom.cx;
+  G.player.y = startRoom.cy;
+  // exit = farthest room from start
+  let far = gen.rooms[0], fd = -1;
+  for (const r of gen.rooms) {
+    const d = Math.abs(r.cx - G.player.x) + Math.abs(r.cy - G.player.y);
+    if (d > fd) { fd = d; far = r; }
+  }
+  G.exit.x = far.cx; G.exit.y = far.cy;
+
+  // enemies
+  G.enemies = [];
+  const nWalkers = floorNo === 1 ? 2 : floorNo === 2 ? 3 : 3;
+  const nStalkers = Math.max(0, Math.min(2, floorNo - 1));
+  const nPales = floorNo < 3 ? 0 : (floorNo >= 5 ? 2 : 1);
+  const used = new Set(); used.add(G.player.x + "," + G.player.y); used.add(G.exit.x + "," + G.exit.y);
+  const pickSpot = (minDistFromPlayer) => {
+    for (let pass = 0; pass < 3; pass++) {
+      const minD = pass === 0 ? minDistFromPlayer : pass === 1 ? Math.max(4, minDistFromPlayer - 3) : 3;
+      for (let t = 0; t < 160; t++) {
+        const r = gen.rooms[Math.floor(rng((G.seed + pass * 97 + G.turn + t) >>> 0)() * gen.rooms.length)];
+        const x = r.x + Math.floor(rng((G.seed*7 + t*13 + pass*31) >>> 0)() * r.w);
+        const y = r.y + Math.floor(rng((G.seed*11 + t*17 + pass*41) >>> 0)() * r.h);
+        const key = x + "," + y;
+        if (used.has(key)) continue;
+        if (G.map[y][x] !== '.') continue;
+        if (cheb([x,y],[G.player.x,G.player.y]) < minD) continue;
+        used.add(key); return [x,y];
+      }
+    }
+    return null;
+  };
+  for (let i = 0; i < nWalkers; i++) {
+    const p = pickSpot(8);
+    if (p) G.enemies.push({ type: K.WALKER, x: p[0], y: p[1], hp: 1, alive: true, alerted: false });
+  }
+  for (let i = 0; i < nStalkers; i++) {
+    const p = pickSpot(9);
+    if (p) G.enemies.push({ type: K.STALKER, x: p[0], y: p[1], hp: 1, alive: true, alerted: false });
+  }
+  for (let i = 0; i < nPales; i++) {
+    const p = pickSpot(9);
+    if (p) G.enemies.push({ type: K.PALE, x: p[0], y: p[1], hp: 1, alive: true, frozen: false });
+  }
+  const nMoths = floorNo < 4 ? 0 : (floorNo >= 5 ? 2 : 1);
+  for (let i = 0; i < nMoths; i++) {
+    const p = pickSpot(8);
+    if (p) G.enemies.push({ type: K.MOTH, x: p[0], y: p[1], hp: 1, alive: true, fed: 0 });
+  }
+  // oil
+  G.items = [];
+  const nOil = OIL_PER_FLOOR_BASE + Math.floor(floorNo / OIL_PER_FLOOR_DIV);
+  for (let i = 0; i < nOil; i++) {
+    const p = pickSpot(4);
+    if (p) G.items.push({ type: K.OIL, x: p[0], y: p[1] });
+  }
+  G.seen = new Uint8Array(W * H);
+  G.light = new Float32Array(W * H);
+  // nothing slides in from the last floor
+  G.player.ox = G.player.x; G.player.oy = G.player.y; G.player.ot = null; G.player.lunge = null;
+  G.player.shaded = false; G.player.burnAcc = 0;
+  for (const e of G.enemies) { e.ox = e.x; e.oy = e.y; e.ot = null; e.lunge = null; }
+  G.fx = [];
+  G.embers = [];
+  G.dust = [];
+  G.rAnimTo = null; G.rAnimT0 = null; G.rShown = null;
+  G.sealFlare = null;
+  G.fade = 1;
+  if (typeof document !== 'undefined') buildScene();
+}
+
+// ───────────────────────── tile helpers ─────────────────────────
+function isWall(x, y) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return true;
+  return G.map[y][x] === '#';
+}
+function enemyAt(x, y) {
+  return G.enemies.find(e => e.alive && e.x === x && e.y === y);
+}
+function itemAt(x, y) {
+  return G.items.find(i => i.x === x && i.y === y);
+}
+
+// ───────────────────────── line of sight / light ─────────────────────────
+function hasLOS(x0, y0, x1, y1) {
+  // Bresenham; walls block
+  let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, x = x0, y = y0;
+  while (true) {
+    if (x === x1 && y === y1) return true;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x += sx; }
+    if (e2 < dx) { err += dx; y += sy; }
+    if (x === x1 && y === y1) return true;
+    if (isWall(x, y)) return false;
+  }
+}
+function lightAt(x, y) {
+  // returns 0..1 brightness at cell, given the current lantern reach and walls
+  const p = G.player;
+  const d = dist([x,y],[p.x,p.y]);
+  const r = lightRadius();
+  if (d > r + 1.5) return 0;
+  if (!hasLOS(p.x, p.y, x, y)) return 0;
+  const f = Math.pow(1 - d / (r + 0.9), 0.62);
+  return clamp(f, 0, 1);
+}
+
+// ───────────────────────── input ─────────────────────────
+function onKey(e) {
+  const key = e.key;
+  if (key === 'm' || key === 'M') { G.audioOn = !G.audioOn; if (!G.audioOn) stopDrone(); else if (AC) startDrone(); flash(G.audioOn ? "sound on" : "sound off"); renderAll(); return; }
+  if (key === 'h' || key === 'H') { toggleHood(); return; }
+  if (key === 'r' || key === 'R') { newGame(G.seed ^ 0x9e3779b9); return; }
+  if (overlayState === 'title' || overlayState === 'dead' || overlayState === 'win') {
+    if (key === 'Enter' || key === ' ') { e.preventDefault(); handleOverlayAction(); return; }
+    if (overlayState === 'dead' && (key === 'r' || key === 'R')) { newGame(G.seed ^ 0x9e3779b9); return; }
+    return;
+  }
+  if (G.over) return;
+  let dir = STEPS[key] || STEPS[key.toLowerCase()];
+  if (key === '.' || key === ' ') { e.preventDefault(); playerWait(); return; }
+  if (!dir) return;
+  e.preventDefault();
+  tryMovePlayer(dir[0], dir[1]);
+}
+
+function tryMovePlayer(dx, dy) {
+  const nx = G.player.x + dx, ny = G.player.y + dy;
+  if (isWall(nx, ny)) { sfx('bump'); return; }
+  const now = performance.now();
+  const en = enemyAt(nx, ny);
+  if (en) {
+    // attack: enemies die in one hit. Lunge into them, then step back.
+    en.alive = false;
+    en.deadAt = now;
+    G.stats.kills++;
+    G.player.lunge = { dx, dy, t: now };
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 70;
+      G.embers.push({ x: cellPx(nx) + Math.cos(a) * 4, y: cellPx(ny) + Math.sin(a) * 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 1, max: 0.5, size: 2, color: '#c4553f' });
+    }
+    sfx('kill');
+    G.fx.push({ type: 'burst', x: nx, y: ny, t: 1, color: '#c4553f' });
+    G.shake = Math.max(G.shake, 0.35);
+    flash("You strike the " + (en.type === K.STALKER ? "stalker" : en.type === K.PALE ? "pale thing" : en.type === K.MOTH ? "moth" : "walker") + " down.");
+    endTurn();
+    return;
+  }
+  // start the slide from wherever the sprite looks like it is now
+  const [cvx, cvy] = visPos(G.player, now, MOVE_MS);
+  G.player.x = nx; G.player.y = ny;
+  markMove(G.player, cvx, cvy, now);
+  G.player.lunge = null;
+  sfx('step');
+  G.fx.push({ type: 'ripple', x: nx, y: ny, t: 1 });
+  // pick up
+  const it = itemAt(nx, ny);
+  if (it) {
+    G.items = G.items.filter(i => i !== it);
+    if (it.type === K.OIL) {
+      G.player.torches = Math.min(G.player.torchMax, G.player.torches + OIL_GAIN);
+      G.stats.oil++;
+      flash("You find a flask of oil. The lantern holds a little longer.");
+      G.fx.push({ type: 'text', x: nx, y: ny, text: '+' + OIL_GAIN, color: '#ffd88a', t: 1 });
+      G.fx.push({ type: 'arc', x: nx, y: ny, fromX: G.player.x - (nx - G.player.x), fromY: G.player.y - (ny - G.player.y), t: 1, color: '#e3ad62' });
+      sfx('pickup');
+    }
+  }
+  // exit?
+  if (nx === G.exit.x && ny === G.exit.y) {
+    if (G.floor === FLOORS) {
+      // the last stair is sealed and drinks oil to open
+      if (G.player.torches >= SEAL_COST) {
+        G.player.torches -= SEAL_COST;
+        G.sealFlare = { t: 1 };
+        sfx('seal');
+        win();
+        return;
+      }
+      flash("The stair is sealed in iron. It wants " + SEAL_COST + " measures of oil — you have " + G.player.torches + ".");
+      sfx('bump');
+      endTurn();
+      return;
+    }
+    if (G.player.torches > 0) { descend(); return; }
+    flash("The stairs are dark. You need oil in the lantern to leave this floor.");
+    endTurn();
+    return;
+  }
+  endTurn();
+}
+
+function playerWait() {
+  // waiting is listening: the stair answers if it is near
+  if (G && !G.over && !overlayState) {
+    const p = G.player, ex = G.exit;
+    const dx = ex.x - p.x, dy = ex.y - p.y;
+    const m = Math.abs(dx) + Math.abs(dy);
+    if (m <= 7) {
+      const ns = dy < 0 ? "north" : "south", ew = dx > 0 ? "east" : "west";
+      const dir = (dx === 0) ? ns : (dy === 0) ? ew : ns + "-" + ew;
+      const dist = m <= 2 ? "right beside you" : m <= 4 ? "close" : "not far";
+      sfx('listen');
+      flash("You listen. The stair wind comes from the " + dir + " — " + dist + ".");
+    } else {
+      sfx('step');
+      flash("You listen. Only the dark answers.");
+    }
+  }
+  endTurn();
+}
+
+function toggleHood() {
+  if (!G || G.over || overlayState) return;
+  const p = G.player;
+  if (!p.lantern) { flash("The lantern is out. There is nothing to hood."); return; }
+  p.shaded = !p.shaded;
+  sfx(p.shaded ? 'hood' : 'unhood');
+  flash(p.shaded ? "You draw the hood. The lantern is a coal now — the dark comes closer." : "You lift the hood. The light spills out again.");
+  G.fx.push({ type: 'ring', x: p.x, y: p.y, t: 1, r: p.shaded ? SHADE_R : 8, color: p.shaded ? '#6f7f9a' : '#e3ad62' });
+  endTurn();
+}
+
+// ───────────────────────── turn / enemies ─────────────────────────
+function endTurn() {
+  G.turn++;
+  // the lantern burns a measure of oil every turn, and a little extra while it is unhooded
+  const p = G.player;
+  if (p.torches > 0) {
+    p.torches--;
+    if (!p.shaded) {
+      p.burnAcc = (p.burnAcc || 0) + 1;
+      if (p.burnAcc >= BURN_OPEN) { p.burnAcc = 0; if (p.torches > 0) p.torches--; }
+    }
+  }
+  const wasLit = p.lantern;
+  p.lantern = p.torches > 0;
+  if (wasLit && !p.lantern) {
+    // the flame dies: a hard beat so the player feels the floor drop out
+    sfx('gutter');
+    G.shake = 1;
+    G.hurt = 0.5;
+    flash("The lantern gutters out. The dark closes in.");
+  }
+  if (p.torches === 16 && !p.warnedLow) { p.warnedLow = true; flash("The lantern is burning low. Find oil."); }
+  if (p.torches <= 8 && p.torches > 0 && G.turn - (G.heartbeatAt || -99) > 6) {
+    G.heartbeatAt = G.turn;
+    sfx('heartbeat');
+  }
+  moveEnemies();
+  // if player died
+  if (G.player.hp <= 0 && !G.over) { die(); }
+  // light out death
+  if (!G.player.lantern && !G.over) {
+    // the dark is patient: one wound every other turn once the lantern is out
+    if (G.turn % 2 === 0) {
+      G.player.hp -= 1;
+      if (G.player.hp <= 0) { die("The lantern gutters out. The dark closes in."); }
+      else flash("The lantern is out. The dark is closing in — find oil.");
+    }
+  }
+  renderAll();
+}
+
+// A creature that has just come close (or closer) announces itself once per band.
+// Band 0 = within 6, band 1 = within 3, band 2 = adjacent.
+function noteProximity(e, p) {
+  const d = Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y));
+  const band = d <= 1 ? 2 : d <= 3 ? 1 : d <= 6 ? 0 : -1;
+  const prev = e.cueBand === undefined ? -1 : e.cueBand;
+  // sound only when the creature crosses into a closer band (not when it recedes)
+  if (band > prev) creatureCue(e.type, band === 2 ? 1 : band === 1 ? 0.66 : 0.3);
+  e.cueBand = band;
+}
+
+function moveEnemies() {
+  const p = G.player;
+  // creatures notice the glow roughly as far as it reaches
+  const sight = Math.min(SIGHT_UNHOODED, lightRadius() + 1);
+  for (const e of G.enemies) {
+    if (!e.alive) continue;
+    noteProximity(e, p);
+    // strike if already beside the player; never hit and move in the same turn
+    if (e.type !== K.MOTH && cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+      if (e.type === K.STALKER && p.lantern && lightAt(e.x, e.y) > 0.4) { stepAway(e, p); continue; }
+      if (e.type === K.PALE && lightAt(e.x, e.y) > 0.25) continue; // stone does not bite
+      attackPlayer(e);
+      if (p.hp <= 0) return;
+      continue;
+    }
+    if (e.type === K.WALKER) {
+      // walkers shuffle: they move every other round
+      e.cd = (e.cd || 0) + 1;
+      if (e.cd < WALKER_CADENCE) continue;
+      e.cd = 0;
+      // hunts only while it can see the player's light, and remembers for a few rounds
+      const know = hasLOS(e.x, e.y, p.x, p.y) && dist([e.x,e.y],[p.x,p.y]) <= sight;
+      if (know) { e.alerted = true; e.memory = 4; }
+      if (e.alerted && e.memory > 0) {
+        e.memory--;
+        stepToward(e, p, true);
+      } else if (rng(G.turn * 31 + e.x * 7 + e.y * 13 + G.seed)() < 0.35) {
+        randomStep(e);
+      }
+    } else if (e.type === K.STALKER) {
+      // moves toward the player but flees the lantern light
+      const lit = lightAt(e.x, e.y) > 0.35 && p.lantern;
+      if (lit) {
+        stepAway(e, p);
+        e.alerted = false;
+      } else if (dist([e.x,e.y],[p.x,p.y]) <= 10) {
+        // a stalker closing in from the dark makes itself heard
+        if (!e.near && cheb([e.x,e.y],[p.x,p.y]) <= 4) { e.near = true; flash("Something moves in the dark."); }
+        stepToward(e, p, false);
+        e.alerted = true;
+      } else {
+        if (rng(G.turn * 17 + e.x * 7 + e.y * 13 + G.seed)() < 0.4) randomStep(e);
+      }
+    } else if (e.type === K.PALE) {
+      // a pale thing: stone in the light, two strides a round in the dark
+      const lit = p.lantern && lightAt(e.x, e.y) > 0.2;
+      if (lit) {
+        if (!e.frozen) { e.frozen = true; sfx('crack'); }
+        continue;
+      }
+      if (e.frozen) e.frozen = false;
+      if (dist([e.x,e.y],[p.x,p.y]) <= 12) {
+        stepToward(e, p, false);
+        if (cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+          if (!(p.lantern && lightAt(e.x, e.y) > 0.25)) { attackPlayer(e); if (p.hp <= 0) return; }
+          continue;   // it spent its stride reaching you
+        }
+        stepToward(e, p, false);
+        if (cheb([e.x,e.y],[p.x,p.y]) <= 1 && !(p.lantern && lightAt(e.x, e.y) > 0.25)) {
+          attackPlayer(e);
+          if (p.hp <= 0) return;
+        }
+      } else if (rng(G.turn * 23 + e.x * 5 + e.y * 11 + G.seed)() < 0.5) {
+        randomStep(e);
+      }
+    } else if (e.type === K.MOTH) {
+      // the moth wants the flame, not you. It flies to an unhooded lantern and drinks
+      // its oil; hood the lantern and it loses you. It never wounds the player.
+      const open = p.lantern && !p.shaded;
+      if (e.sated > 0) { e.sated--; randomStep(e); continue; }
+      if (!open) {
+        // no light to follow: it wanders, blind
+        if (rng(G.turn * 29 + e.x * 3 + e.y * 17 + G.seed)() < 0.55) randomStep(e);
+        continue;
+      }
+      if (dist([e.x,e.y],[p.x,p.y]) <= 12) {
+        if (!e.near && cheb([e.x,e.y],[p.x,p.y]) <= 4) { e.near = true; flash("A moth flutters near the light."); }
+        if (cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+          // it settles on the lantern and drinks
+          const sip = Math.min(8, p.torches);
+          p.torches -= sip;
+          p.lantern = p.torches > 0;
+          e.sated = 3;
+          e.lunge = { dx: p.x - e.x, dy: p.y - e.y, t: performance.now() };
+          sfx('moth');
+          flash("The moth drinks from the lantern. -" + sip + " oil.");
+          G.fx.push({ type: 'text', x: p.x, y: p.y, text: '-' + sip, color: '#cfe0f2', t: 1 });
+          if (p.torches <= 0) flash("The lantern gutters out. The dark closes in.");
+          continue;
+        }
+        stepToward(e, p, false);
+      } else if (rng(G.turn * 19 + e.x * 7 + e.y * 3 + G.seed)() < 0.5) {
+        randomStep(e);
+      }
+    }
+  }
+}
+
+function randomStep(e) {
+  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]) && !(e.x+d[0]===G.player.x && e.y+d[1]===G.player.y));
+  if (!opts.length) return;
+  const d = opts[Math.floor(rng(G.turn * 53 + e.x * 11 + e.y * 5 + G.seed)() * opts.length)];
+  slideEnemy(e, d[0], d[1]);
+}
+function slideEnemy(e, dx, dy) {
+  const now = performance.now();
+  const [vx, vy] = visPos(e, now, WALK_MS);
+  e.x += dx; e.y += dy;
+  markMove(e, vx, vy, now);
+}
+function stepToward(e, target, walker) {
+  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]) && !(e.x+d[0]===target.x && e.y+d[1]===target.y));
+  if (!opts.length) return;
+  opts.sort((a, b) => {
+    const da = Math.abs((e.x+a[0]) - target.x) + Math.abs((e.y+a[1]) - target.y);
+    const db = Math.abs((e.x+b[0]) - target.x) + Math.abs((e.y+b[1]) - target.y);
+    return da - db;
+  });
+  slideEnemy(e, opts[0][0], opts[0][1]);
+}
+function stepAway(e, target) {
+  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]));
+  if (!opts.length) return;
+  opts.sort((a, b) => {
+    const da = Math.abs((e.x+a[0]) - target.x) + Math.abs((e.y+a[1]) - target.y);
+    const db = Math.abs((e.x+b[0]) - target.x) + Math.abs((e.y+b[1]) - target.y);
+    return db - da;
+  });
+  slideEnemy(e, opts[0][0], opts[0][1]);
+}
+const ENEMY_NAMES = { walker: "walker", stalker: "stalker", pale: "pale thing", moth: "moth" };
+function attackPlayer(e) {
+  const dmg = e.type === K.PALE ? 2 : 1;
+  G.player.hp -= dmg;
+  G.shake = 1;
+  G.hurt = 1;
+  G.killedBy = e.type;
+  e.lunge = { dx: G.player.x - e.x, dy: G.player.y - e.y, t: performance.now() };
+  sfx('hurt');
+  flash("A " + ENEMY_NAMES[e.type] + " lands a blow.");
+  G.fx.push({ type: 'burst', x: G.player.x, y: G.player.y, t: 1, color: '#c4553f' });
+  G.fx.push({ type: 'text', x: G.player.x, y: G.player.y, text: '-' + dmg, color: '#ff8a6a', t: 1 });
+  if (G.player.hp <= 0) die(e.type === K.PALE ? "The pale thing closes its hands around the light." : "The dark takes you.");
+}
+
+function descend() {
+  G.floor++;
+  sfx('descend');
+  if (G.floor > 5) { win(); return; }
+  buildFloor(G.floor, false);
+  G.player.torches = Math.max(G.player.torches, FLOOR_REFILL);
+  G.player.lantern = true;
+  G.player.warnedLow = false;
+  G.over = false;
+  let sub = "The stairs are somewhere in the dark.";
+  if (G.floor === 3 && !G.taughtPale) { G.taughtPale = true; sub = "Something pale is here. Light freezes it; the dark lets it run."; }
+  else if (G.floor === 4) sub = "Deeper. Moths are here — they drink the lantern, and the hood hides it.";
+  else if (G.floor === 5) sub = "The last floor. The stair is sealed — it drinks " + SEAL_COST + " oil to open.";
+  G.card = { t: 1, title: "Floor " + G.floor, sub };
+  flash("You descend. Floor " + G.floor + ". " + sub);
+  if (typeof AC !== 'undefined' && AC) { startDrone(); }
+  renderAll();
+}
+
+function die(text) {
+  G.over = true; G.won = false;
+  G.deathText = text || "You fall in the dark.";
+  G.deathHold = 0.0001;        // a held, reddening frame before the panel rises
+  recordRun();
+  sfx('death');
+  overlayState = 'dead';
+  // hold the last frame for a beat so the death is seen before it is explained
+  if (deathTimer) clearTimeout(deathTimer);
+  deathTimer = setTimeout(() => { deathTimer = null; if (overlayState === 'dead' && G.over) showOverlay(); }, 480);
+  renderAll();
+}
+function win() {
+  G.over = true; G.won = true;
+  recordRun();
+  sfx('win');
+  overlayState = 'win';
+  showOverlay();
+}
+
+// ───────────────────────── the record ─────────────────────────
+// A small local record: best run, last ten runs, and a seed of the day. Everything
+// is wrapped in try/catch — file:// storage can be absent or throw on write.
+const REC_KEY = 'lantern.v1';
+function loadRecord() {
+  try {
+    const raw = localStorage.getItem(REC_KEY);
+    if (!raw) return { best: null, history: [] };
+    const r = JSON.parse(raw);
+    return { best: r && r.best ? r.best : null, history: Array.isArray(r && r.history) ? r.history.slice(0, 10) : [] };
+  } catch (e) { return { best: null, history: [] }; }
+}
+function saveRecord(rec) {
+  try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch (e) {}
+}
+// A run is better if it won; then if it went deeper; then if it was faster.
+function betterRun(a, b) {
+  if (!b) return true;
+  if (!!a.won !== !!b.won) return !!a.won;
+  if (a.won) return a.turns < b.turns;
+  if (a.floor !== b.floor) return a.floor > b.floor;
+  return a.turns > b.turns;
+}
+function recordRun() {
+  const r = { won: !!G.won, floor: G.floor, turns: G.turn, hp: Math.max(0, G.player.hp), seed: G.seed, when: Date.now() };
+  const rec = loadRecord();
+  rec.history.unshift(r);
+  rec.history = rec.history.slice(0, 10);
+  G.prevBest = rec.best;              // shown beside this run on the death/win panel
+  if (betterRun(r, rec.best)) rec.best = r;
+  G.isBest = rec.best === r;
+  saveRecord(rec);
+  G.record = rec;
+}
+function dailySeed() {
+  const d = new Date();
+  const n = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function recordLine(r) {
+  if (!r) return "no run yet";
+  return `${r.won ? "out" : "floor " + r.floor} · ${r.turns}t · ${r.hp} hp`;
+}
+function shareLine() {
+  return `Lantern — ${G.won ? "out of the dark, floor " + G.floor : "floor " + G.floor + ", " + G.turn + " turns"} · ${G.turn} turns · ${G.stats.kills} slain · seed ${G.seed}${G.seed === dailySeed() ? " (daily)" : ""}`;
+}
+function copyText(text) {
+  // clipboard API first, then the old selection trick for file:// / older browsers
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true, () => copyFallback(text));
+  }
+  return Promise.resolve(copyFallback(text));
+}
+function copyFallback(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+
+// ───────────────────────── messages ─────────────────────────
+let msgTimer = null;
+let deathTimer = null;
+function flash(text) {
+  G.message = text;
+  if (msgEl) msgEl.innerHTML = text.replace(/\b(walker|stalker|moth|pale|oil|lantern|dark|exit|floor)\b/gi, "<b>$1</b>");
+  if (msgTimer) clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { if (G.message === text) { G.message = ""; renderMsg(); } }, 4200);
+}
+function renderMsg() {
+  if (!msgEl) return;
+  const m = G.message || "";
+  msgEl.innerHTML = m.replace(/\b(walker|stalker|moth|pale|oil|lantern|dark|exit|floor)\b/gi, "<b>$1</b>");
+}
+
+// ───────────────────────── audio ─────────────────────────
+let AC = null;
+let drone = null;              // the floor drone: two detuned oscillators through a lowpass
+function ensureAudio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; }
+  }
+  // an OfflineAudioContext never "resumes"; only a live context needs waking
+  try {
+    const offline = typeof OfflineAudioContext !== 'undefined' && AC instanceof OfflineAudioContext;
+    if (AC && !offline && AC.state === 'suspended' && typeof AC.resume === 'function') {
+      const pr = AC.resume();
+      if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+    }
+  } catch (e) {}
+}
+function tone(freq, dur, type, gain, when, dest) {
+  if (!AC || !G || !G.audioOn) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, AC.currentTime + (when || 0));
+  g.gain.exponentialRampToValueAtTime(gain || 0.08, AC.currentTime + (when || 0) + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + (when || 0) + dur);
+  o.connect(g); g.connect(dest || AC.destination);
+  o.start(AC.currentTime + (when || 0)); o.stop(AC.currentTime + (when || 0) + dur + 0.02);
+}
+function noise(dur, gain, cutoff, q) {
+  if (!AC || !G || !G.audioOn) return;
+  const n = Math.floor(AC.sampleRate * dur);
+  const buf = AC.createBuffer(1, n, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = buf; g.gain.value = gain || 0.05;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff || 900; f.Q.value = q || 0.7;
+  s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
+}
+
+// The floor drone: a low hum that gets lower and thicker as you go down, and
+// leans in when the lantern is nearly dry. One per floor, rebuilt on change.
+function stopDrone() {
+  if (!drone) return;
+  try {
+    drone.g.gain.cancelScheduledValues(AC ? AC.currentTime : 0);
+    if (AC) drone.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.08);
+    drone.oscs.forEach((o, i) => { try { o.stop((AC ? AC.currentTime : 0) + 0.4 + i * 0.02); } catch (e) {} });
+  } catch (e) {}
+  drone = null;
+}
+function startDrone() {
+  if (!AC || !G || !G.audioOn) return;
+  if (drone && drone.floor === G.floor) return;
+  stopDrone();
+  const floorK = clamp((G.floor - 1) / (FLOORS - 1), 0, 1);       // 0..1 with depth
+  const base = 48 - floorK * 12;                                   // 48 Hz up top, 36 Hz at the bottom
+  const g = AC.createGain(); g.gain.value = 0.0001;
+  const filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 110 + floorK * 90; filt.Q.value = 0.6;
+  const oscs = [];
+  const specs = [[base * 2, 'sine', 0.035], [base, 'sine', 0.05], [base * 3, 'triangle', 0.012 + floorK * 0.012]];
+  if (floorK > 0.45) specs.push([base * 1.5, 'sine', 0.02 * floorK]);  // a fifth, only deeper down
+  for (const [f0, type, gain] of specs) {
+    const o = AC.createOscillator(); o.type = type; o.frequency.value = f0;
+    // tiny detune so the hum breathes instead of sitting dead still
+    const lfo = AC.createOscillator(), lg = AC.createGain();
+    lfo.frequency.value = 0.06 + Math.random() * 0.05; lg.gain.value = f0 * 0.004;
+    lfo.connect(lg); lg.connect(o.frequency); lfo.start();
+    const og = AC.createGain(); og.gain.value = gain;
+    o.connect(og); og.connect(filt); o.start(); oscs.push(o);
+  }
+  filt.connect(g); g.connect(AC.destination);
+  g.gain.setTargetAtTime(0.55, AC.currentTime, 0.8);
+  drone = { g, filt, oscs, floor: G.floor, base };
+}
+function updateDrone() {
+  if (!AC || !G || !G.audioOn) return;
+  if (!drone || drone.floor !== G.floor) { startDrone(); return; }
+  const p = G.player;
+  // the hum tightens as the oil drops: low oil -> slightly louder, filter opens a touch
+  const low = p ? clamp(1 - p.torches / 30, 0, 1) : 0;
+  const tgt = 0.55 * (1 + low * 0.5);
+  if (Math.abs(drone.g.gain.value - tgt) > 0.06) drone.g.gain.setTargetAtTime(tgt, AC.currentTime, 0.6);
+  if (low > 0.5 && !p.lantern) drone.g.gain.setTargetAtTime(0.22, AC.currentTime, 0.5);
+}
+
+// per-floor footstep: stone on 1, grit on 2, wet on 3, hollow on 4, iron on 5
+function stepSound() {
+  if (!AC || !G || !G.audioOn) return;
+  const f = G.floor;
+  if (f <= 1) { noise(0.045, 0.022, 1200); tone(96, 0.03, 'sine', 0.018); }
+  else if (f === 2) { noise(0.055, 0.028, 1700); tone(104, 0.03, 'sine', 0.016); }
+  else if (f === 3) { noise(0.06, 0.03, 700); tone(72, 0.045, 'sine', 0.024); }
+  else if (f === 4) { noise(0.07, 0.032, 480); tone(58, 0.06, 'sine', 0.03); }
+  else { noise(0.05, 0.024, 2400); tone(150, 0.08, 'triangle', 0.02); tone(230, 0.1, 'sine', 0.012, 0.02); }
+}
+
+// a creature closing: the cue rises with proximity, distinct per type
+function creatureCue(type, prox) {
+  // prox 0..1, 1 = right beside you
+  if (!AC || !G || !G.audioOn) return;
+  const k = clamp(prox, 0, 1);
+  if (type === K.PALE) { tone(300 + k * 500, 0.08, 'sine', 0.02 + k * 0.02); tone(250 + k * 420, 0.1, 'sine', 0.014 + k * 0.015, 0.07); }
+  else if (type === K.STALKER) { tone(900 + k * 700, 0.05, 'square', 0.008 + k * 0.018); }
+  else if (type === K.MOTH) { tone(520 + k * 120, 0.04, 'sine', 0.012 + k * 0.012); tone(500 + k * 120, 0.04, 'sine', 0.01 + k * 0.01, 0.06); }
+  else { tone(140 + k * 90, 0.07, 'triangle', 0.012 + k * 0.018); }
+}
+
+function sfx(kind) {
+  // muted means muted: never even open an AudioContext
+  if (!G || !G.audioOn) return;
+  ensureAudio();
+  if (!AC) return;
+  switch (kind) {
+    case 'step': stepSound(); break;
+    case 'hood': noise(0.14, 0.035, 500); tone(210, 0.16, 'triangle', 0.03); tone(140, 0.2, 'sine', 0.028, 0.05); break;
+    case 'unhood': noise(0.09, 0.03, 1500); tone(300, 0.1, 'triangle', 0.04); tone(420, 0.14, 'sine', 0.03, 0.06); break;
+    case 'crack': tone(1200, 0.04, 'square', 0.02); tone(900, 0.06, 'square', 0.02, 0.03); break;
+    case 'heartbeat': {
+      // deepens as the oil gets lower: 58 Hz at 8 oil, ~46 Hz dry
+      const k = G.player ? clamp(1 - G.player.torches / 8, 0, 1) : 0;
+      tone(58 - k * 12, 0.14, 'sine', 0.13); tone(52 - k * 11, 0.16, 'sine', 0.1, 0.17);
+      break;
+    }
+    case 'gutter': noise(0.28, 0.06, 400); tone(300, 0.3, 'sine', 0.05); tone(120, 0.5, 'sine', 0.06, 0.08); break;
+    case 'listen': tone(660, 0.16, 'sine', 0.028); tone(880, 0.22, 'sine', 0.02, 0.12); break;
+    case 'moth': tone(420, 0.05, 'sine', 0.035); tone(390, 0.05, 'sine', 0.03, 0.05); tone(420, 0.05, 'sine', 0.03, 0.1); break;
+    case 'bump': tone(110, 0.08, 'square', 0.03); break;
+    case 'pickup': tone(520, 0.09, 'sine', 0.07); tone(780, 0.12, 'sine', 0.05, 0.07); break;
+    case 'kill': tone(180, 0.14, 'sawtooth', 0.06); tone(90, 0.2, 'square', 0.04, 0.05); break;
+    case 'hurt': tone(140, 0.22, 'sawtooth', 0.1); tone(70, 0.3, 'square', 0.07, 0.04); break;
+    case 'descend': tone(220, 0.15, 'sine', 0.06); tone(330, 0.2, 'sine', 0.05, 0.1); break;
+    case 'seal': tone(70, 0.5, 'sawtooth', 0.07); tone(104, 0.7, 'sine', 0.06, 0.12); tone(156, 0.9, 'sine', 0.04, 0.3); break;
+    case 'death': tone(120, 0.4, 'sawtooth', 0.1); tone(60, 0.6, 'square', 0.08, 0.1); break;
+    case 'win': tone(440, 0.2, 'sine', 0.07); tone(660, 0.25, 'sine', 0.06, 0.15); tone(880, 0.4, 'sine', 0.05, 0.32); break;
+    case 'title': tone(330, 0.08, 'triangle', 0.05); tone(440, 0.12, 'sine', 0.04, 0.05); break;
+  }
+}
+
+// ───────────────────────── rendering ─────────────────────────
+let sceneCanvas = null, sceneCtx = null, maskCanvas = null, maskCtx = null, maskImg = null;
+
+function hash2(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 362437) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+function cellPx(x) { return x * CELL + CELL / 2; }
+
+// full-brightness map, drawn once per floor; the light mask does the darkening
+function buildScene() {
+  if (!sceneCanvas) { sceneCanvas = document.createElement('canvas'); sceneCanvas.width = CW; sceneCanvas.height = CH; sceneCtx = sceneCanvas.getContext('2d'); }
+  const s = sceneCtx;
+  s.fillStyle = '#000'; s.fillRect(0, 0, CW, CH);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const px = x * CELL, py = y * CELL;
+    if (G.map[y][x] === '#') {
+      // a pillar is a wall cell that stands alone in a room: draw it as a column
+      const pillar = G.pillars && G.pillars.has(y * W + x);
+      const v = hash2(x, y, 3);
+      s.fillStyle = pillar
+        ? `rgb(${(86 + v * 8) | 0},${(72 + v * 6) | 0},${(56 + v * 5) | 0})`
+        : `rgb(${(66 + v * 8) | 0},${(56 + v * 6) | 0},${(44 + v * 5) | 0})`;
+      s.fillRect(px, py, CELL, CELL);
+      if (pillar) {
+        // fluted column: vertical bands, a capital, a base
+        s.fillStyle = 'rgba(255,214,150,0.50)'; s.fillRect(px, py, CELL, 5);
+        s.fillStyle = 'rgba(255,214,150,0.20)'; s.fillRect(px + 2, py, 5, CELL);
+        s.fillStyle = 'rgba(0,0,0,0.5)'; s.fillRect(px + CELL - 9, py + 5, 9, CELL - 5);
+        s.fillStyle = 'rgba(0,0,0,0.45)'; s.fillRect(px, py + CELL - 6, CELL, 6);
+        s.strokeStyle = 'rgba(20,13,7,0.55)'; s.lineWidth = 2;
+        s.beginPath();
+        s.moveTo(px + 14, py + 6); s.lineTo(px + 14, py + CELL - 8);
+        s.moveTo(px + 23, py + 6); s.lineTo(px + 23, py + CELL - 8);
+        s.stroke();
+        s.strokeStyle = 'rgba(10,7,4,0.7)'; s.strokeRect(px + 1, py + 1, CELL - 2, CELL - 2);
+        continue;
+      }
+      s.fillStyle = 'rgba(255,214,150,0.42)'; s.fillRect(px, py, CELL, 6);       // top bevel
+      s.fillStyle = 'rgba(255,214,150,0.16)'; s.fillRect(px, py, 4, CELL);      // left bevel
+      s.fillStyle = 'rgba(0,0,0,0.5)'; s.fillRect(px, py + CELL - 10, CELL, 10); // underside
+      const mid = py + 21 + (y % 2 ? 5 : 0);
+      s.strokeStyle = 'rgba(10,7,4,0.6)'; s.lineWidth = 2;
+      s.strokeRect(px + 1, py + 1, CELL - 2, CELL - 2);
+      s.strokeStyle = 'rgba(24,15,8,0.55)'; s.lineWidth = 2;
+      s.beginPath();
+      s.moveTo(px, mid); s.lineTo(px + CELL, mid);
+      s.moveTo(px + (y % 2 ? 13 : 27), py); s.lineTo(px + (y % 2 ? 13 : 27), mid);
+      s.moveTo(px + (y % 2 ? 29 : 9), mid); s.lineTo(px + (y % 2 ? 29 : 9), py + CELL);
+      s.stroke();
+      // mortar speckle
+      if (v > 0.72) { s.fillStyle = 'rgba(0,0,0,0.18)'; s.fillRect(px + 6, py + 9, 5, 2); }
+    } else {
+      const v = hash2(x, y, 7);
+      const c = 118 + v * 16;
+      s.fillStyle = `rgb(${c | 0},${(c * 0.81) | 0},${(c * 0.60) | 0})`;
+      s.fillRect(px, py, CELL, CELL);
+      s.fillStyle = 'rgba(0,0,0,0.36)';
+      s.fillRect(px, py, CELL, 2); s.fillRect(px, py, 2, CELL);
+      s.fillStyle = 'rgba(255,232,196,0.06)';
+      s.fillRect(px + 2, py + 2, CELL - 2, 2);
+            // wall shadows falling onto the floor
+      if (y > 0 && G.map[y - 1][x] === '#') { s.fillStyle = 'rgba(0,0,0,0.42)'; s.fillRect(px, py, CELL, 14); }
+      if (x > 0 && G.map[y][x - 1] === '#') { s.fillStyle = 'rgba(0,0,0,0.12)'; s.fillRect(px, py, 6, CELL); }
+      if (y < H - 1 && G.map[y + 1][x] === '#') { s.fillStyle = 'rgba(255,226,184,0.05)'; s.fillRect(px, py + CELL - 3, CELL, 3); }
+    }
+  }
+  if (G.map[G.exit.y] && G.map[G.exit.y][G.exit.x] !== '#') {
+    const px = cellPx(G.exit.x), py = cellPx(G.exit.y);
+    s.save();
+    if (G.floor === FLOORS) {
+      // the sealed stair: a round iron hatch set in the floor, riveted, with a
+      // steel ring and the price cut into it. Drawn into the scene so the light
+      // falls across it like any other stone.
+      const cx = px, cy = py;
+      s.fillStyle = '#120f0c';
+      s.beginPath(); s.arc(cx, cy, CELL * 0.46, 0, Math.PI * 2); s.fill();
+      // outer iron rim with a lit bevel
+      s.strokeStyle = '#6b6357'; s.lineWidth = 6;
+      s.beginPath(); s.arc(cx, cy, CELL * 0.40, 0, Math.PI * 2); s.stroke();
+      s.strokeStyle = 'rgba(255,226,180,0.5)'; s.lineWidth = 1.6;
+      s.beginPath(); s.arc(cx, cy, CELL * 0.40 + 3.2, Math.PI * 1.05, Math.PI * 1.95); s.stroke();
+      s.strokeStyle = 'rgba(0,0,0,0.55)'; s.lineWidth = 1.6;
+      s.beginPath(); s.arc(cx, cy, CELL * 0.40 - 3.2, Math.PI * 0.05, Math.PI * 0.95); s.stroke();
+      // inner plate
+      s.fillStyle = '#2b2620';
+      s.beginPath(); s.arc(cx, cy, CELL * 0.30, 0, Math.PI * 2); s.fill();
+      s.fillStyle = 'rgba(255,226,180,0.10)';
+      s.beginPath(); s.arc(cx, cy - 2, CELL * 0.28, Math.PI * 1.1, Math.PI * 1.9); s.fill();
+      // rivets
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + Math.PI / 8;
+        s.fillStyle = '#8a8172';
+        s.beginPath(); s.arc(cx + Math.cos(a) * CELL * 0.35, cy + Math.sin(a) * CELL * 0.35, 2.2, 0, Math.PI * 2); s.fill();
+        s.fillStyle = 'rgba(255,232,190,0.55)';
+        s.beginPath(); s.arc(cx + Math.cos(a) * CELL * 0.35 - 0.7, cy + Math.sin(a) * CELL * 0.35 - 0.7, 0.9, 0, Math.PI * 2); s.fill();
+      }
+      // the price, cut into the plate
+      s.fillStyle = '#e6d9bd';
+      s.font = '700 15px ui-monospace, Menlo, Consolas, monospace';
+      s.textAlign = 'center'; s.textBaseline = 'middle';
+      s.fillText(String(SEAL_COST), cx, cy + 1);
+    } else {
+      s.fillStyle = 'rgba(6,5,4,0.85)';
+      s.beginPath(); s.ellipse(px, py, 16, 16, 0, 0, Math.PI * 2); s.fill();
+      for (let i = 0; i < 4; i++) {
+        s.strokeStyle = `rgba(214,222,214,${0.55 - i * 0.1})`;
+        s.lineWidth = 2;
+        s.beginPath();
+        s.ellipse(px, py + 4 + i * 3, 13 - i * 3, 9 - i * 2.2, 0, Math.PI, 0);
+        s.stroke();
+      }
+    }
+    s.restore();
+  }
+}
+
+// ───────────────────────── visibility / light ─────────────────────────
+// Exact grid DDA rays from the lantern. The lit region is a polygon traced to every
+// corner of every nearby wall/pillar cell plus a ring of circle samples: walls block,
+// so room corners and pillars throw hard wedges of shadow.
+
+function isOpaque(wx, wy) { return isWall(wx, wy); }
+
+// Distance a unit ray from (px,py) travels before it enters the first opaque cell.
+// (px,py) and (dx,dy) are in pixels; the ray is assumed normalised.
+function castRay(px, py, dx, dy, maxDist) {
+  let cx = Math.floor(px / CELL), cy = Math.floor(py / CELL);
+  const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+  const tDeltaX = dx !== 0 ? Math.abs(CELL / dx) : Infinity;
+  const tDeltaY = dy !== 0 ? Math.abs(CELL / dy) : Infinity;
+  // distance from the origin to the next grid line in each axis
+  let tMaxX = dx !== 0 ? ((dx > 0 ? (cx + 1) * CELL - px : px - cx * CELL) / Math.abs(dx)) : Infinity;
+  let tMaxY = dy !== 0 ? ((dy > 0 ? (cy + 1) * CELL - py : py - cy * CELL) / Math.abs(dy)) : Infinity;
+  let t = 0;
+  for (let i = 0; i < 64; i++) {
+    const step = Math.min(tMaxX, tMaxY);
+    if (step > maxDist) return maxDist;
+    t = step;
+    if (tMaxX < tMaxY) { cx += sx; tMaxX += tDeltaX; }
+    else { cy += sy; tMaxY += tDeltaY; }
+    if (t > maxDist) return maxDist;
+    if (isOpaque(cx, cy)) return t;
+  }
+  return maxDist;
+}
+
+// True if the cell's centre is in line of sight from the lamp.
+function cellVisible(px0, py0, tx, ty) {
+  const dx = tx - px0, dy = ty - py0;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.7) return true;
+  const hit = castRay(px0 * CELL + dx * 0.5, py0 * CELL + dy * 0.5, dx / len, dy / len, len - 0.05);
+  return hit >= len - 0.05;
+}
+
+function radiusTarget() {
+  const now = performance.now();
+  const tgt = lightRadius();
+  if (G.rAnimTo == null) { G.rAnimTo = tgt; G.rShown = tgt; }
+  if (tgt !== G.rAnimTo) { G.rAnimFrom = G.rShown; G.rAnimTo = tgt; G.rAnimT0 = now; }
+  if (G.rAnimT0 != null) {
+    const k = clamp((now - G.rAnimT0) / 260, 0, 1);
+    G.rShown = G.rAnimFrom + (G.rAnimTo - G.rAnimFrom) * easeOut(k);
+    if (k >= 1) { G.rAnimT0 = null; G.rShown = G.rAnimTo; }
+  }
+  // the guttering stutter only applies while the lantern is unhooded and nearly dry
+  const p = G.player;
+  if (p.lantern && !p.shaded && p.torches <= 10 && !REDUCED) return G.rShown * (0.94 + 0.06 * Math.sin(now / 37));
+  return G.rShown;
+}
+
+function computeLightField(px0, py0) {
+  const p = G.player;
+  const r = radiusTarget();
+  const px = px0 * CELL, py = py0 * CELL;
+  const rpx = r * CELL;
+  const L = G.light || (G.light = new Float32Array(W * H));
+
+  // --- cell brightness (used by gameplay: entities, exit, embers) ---------
+  const y0 = Math.max(0, Math.floor(py0 - r - 1)), y1 = Math.min(H - 1, Math.ceil(py0 + r + 1));
+  const x0 = Math.max(0, Math.floor(px0 - r - 1)), x1 = Math.min(W - 1, Math.ceil(px0 + r + 1));
+  L.fill(0);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const idx = y * W + x;
+    if (G.map[y][x] === '#') continue;
+    const d = Math.hypot(x + 0.5 - px0, y + 0.5 - py0);
+    let f = 0;
+    if (d <= r) {
+      f = Math.pow(1 - d / (r + 0.9), 0.62);
+      if (!cellVisible(px0, py0, x + 0.5, y + 0.5)) f *= 0.05;
+    }
+    L[idx] = Math.max(0, f);
+  }
+  // walls take the brightness of the lit floor beside them (they are lit surfaces)
+  for (let y = Math.max(1, y0 - 1); y <= Math.min(H - 2, y1 + 1); y++) for (let x = Math.max(1, x0 - 1); x <= Math.min(W - 2, x1 + 1); x++) {
+    const idx = y * W + x;
+    if (G.map[y][x] !== '#') continue;
+    let best = 0;
+    for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      const nx = x + dx, ny = y + dy;
+      if (G.map[ny][nx] === '#') continue;
+      best = Math.max(best, L[ny * W + nx] * 0.92);
+    }
+    L[idx] = best;
+  }
+  if (!G.seen) G.seen = new Uint8Array(W * H);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const idx = y * W + x;
+    if (L[idx] > 0.14) G.seen[idx] = 1;
+  }
+
+  // --- the lit polygon (shadowcasting) ------------------------------------
+  // rays to the corners of every wall/pillar cell within reach, plus circle samples
+  const corners = [];
+  const R = Math.ceil(r) + 1;
+  for (let cy = Math.floor(py0) - R; cy <= Math.floor(py0) + R; cy++) {
+    for (let cx = Math.floor(px0) - R; cx <= Math.floor(px0) + R; cx++) {
+      if (!isWall(cx, cy)) continue;
+      for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const wx = (cx + ox) * CELL, wy = (cy + oy) * CELL;
+        const dx = wx - px, dy = wy - py;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > (rpx + CELL) * (rpx + CELL)) continue;
+        corners.push([dx, dy, d2]);
+      }
+    }
+  }
+  const N = 40;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    corners.push([Math.cos(a), Math.sin(a), -1]);
+  }
+  corners.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  const pts = [];
+  const maxD = rpx + 1;
+  for (const [dx, dy, d2] of corners) {
+    let ux, uy, lim;
+    if (d2 < 0) { ux = dx; uy = dy; lim = rpx; }
+    else {
+      const len = Math.sqrt(d2) || 1;
+      ux = dx / len; uy = dy / len; lim = Math.min(len, rpx);
+    }
+    const d = castRay(px, py, ux, uy, Math.max(lim, 1));
+    pts.push([px + ux * Math.min(d, maxD), py + uy * Math.min(d, maxD)]);
+  }
+
+  // paint the polygon into the mask with a radial falloff: bright at the lamp,
+  // falling to zero at the reach. Walls outside it stay black.
+  if (!maskCanvas) {
+    maskCanvas = document.createElement('canvas'); maskCanvas.width = CW; maskCanvas.height = CH;
+    maskCtx = maskCanvas.getContext('2d');
+  }
+  const m = maskCtx;
+  m.globalCompositeOperation = 'source-over';
+  m.fillStyle = '#000'; m.fillRect(0, 0, CW, CH);
+
+  // remembered map: a flat, cold, low-contrast wash over everything seen before.
+  // The mask multiplies the scene, so a flat slate here becomes the tile's own
+  // texture at low, colourless brightness — memory, not fog.
+  const seenFloor = 'rgb(64,76,94)', seenWall = 'rgb(96,110,130)';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const idx = y * W + x;
+    if (!G.seen[idx] || L[idx] > 0.05) continue;
+    m.fillStyle = G.map[y][x] === '#' ? seenWall : seenFloor;
+    m.fillRect(x * CELL, y * CELL, CELL, CELL);
+  }
+
+  // lit region: clip to the polygon, then radial falloff gradient
+  const w = warmth();
+  const lr = Math.round(132 + 123 * w), lg = Math.round(158 + 78 * w), lb = Math.round(205 - 9 * w);
+  m.save();
+  m.beginPath();
+  if (pts.length) {
+    m.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) m.lineTo(pts[i][0], pts[i][1]);
+    m.closePath();
+  }
+  m.clip();
+  m.globalCompositeOperation = 'lighter';
+  const grad = m.createRadialGradient(px, py, 4, px, py, rpx * 1.02);
+  // full flame keeps its warm centre; ratios come from lr/lg/lb so the tint follows warmth
+  const c0 = `rgb(${Math.min(255, lr + 20)},${Math.min(255, lg + 14)},${Math.min(255, lb + 4)})`;
+  const c1 = `rgb(${Math.round(lr * 0.82)},${Math.round(lg * 0.8)},${Math.round(lb * 0.78)})`;
+  const c2 = `rgb(${Math.round(lr * 0.42)},${Math.round(lg * 0.4)},${Math.round(lb * 0.4)})`;
+  grad.addColorStop(0, c0);
+  grad.addColorStop(0.35, c1);
+  grad.addColorStop(0.75, c2);
+  grad.addColorStop(1, '#000000');
+  m.fillStyle = grad;
+  m.fillRect(0, 0, CW, CH);
+  m.restore();
+  // keep the phones of the floor near the lamp in the mask (soft floor bounce)
+  m.globalCompositeOperation = 'source-over';
+}
+
+function renderAll() {
+  if (!ctx) return;
+  renderHUD();
+  renderMsg();
+  draw();
+}
+
+function renderHUD() {
+  if (!heartsEl) return;
+  if (G.lastHp !== G.player.hp) {
+    G.lastHp = G.player.hp;
+    heartsEl.classList.remove('pop'); void heartsEl.offsetWidth;
+    if (G.player.hp < 8) heartsEl.classList.add('pop');
+  }
+  let h = "";
+  for (let i = 0; i < 8; i++) h += `<span class="${i < G.player.hp ? '' : 'empty'}"></span>`;
+  heartsEl.innerHTML = h;
+  heartsEl.setAttribute('aria-label', 'Health ' + Math.max(0, G.player.hp) + ' of 8');
+  heartsEl.setAttribute('role', 'img');
+  const lit = G.player.torches, mx = G.player.torchMax;
+  const bars = 12, on = Math.round((lit / mx) * bars);
+  torchEl.innerHTML = G.player.lantern
+    ? `lantern <span class="pips${lit <= 12 ? ' low' : ''}">${"▮".repeat(on)}${"▯".repeat(bars - on)}</span> ${lit}${G.player.shaded ? ' <span class="hooded">hooded</span>' : ''}`
+    : `lantern <span class="dim">out</span>`;
+  if (torchEl) {
+    const oil = G.player.lantern ? 'Lantern lit, oil ' + G.player.torches + ' of ' + mx : 'Lantern out';
+    torchEl.setAttribute('role', 'img');
+    torchEl.setAttribute('aria-label', (G.player.shaded ? 'Hooded. ' : '') + oil);
+  }
+  floorEl.textContent = "floor " + G.floor + " / 5";
+  turnEl.textContent = "turn " + G.turn;
+  // the canvas carries the current situation for screen readers
+  if (canvas) {
+    const near = G.enemies.filter(e => e.alive && Math.max(Math.abs(e.x - G.player.x), Math.abs(e.y - G.player.y)) <= 1).length;
+    const e = G.exit;
+    const d = Math.abs(e.x - G.player.x) + Math.abs(e.y - G.player.y);
+    let desc = 'Lantern map. Floor ' + G.floor + ', turn ' + G.turn + ', health ' + Math.max(0, G.player.hp) + ' of 8. ';
+    desc += G.player.lantern ? 'Lantern oil ' + G.player.torches + '. ' : 'Lantern out. ';
+    desc += d <= 2 ? 'The stair is right beside you. ' : d <= 7 ? 'The stair is near. ' : 'The stairs are somewhere in the dark. ';
+    if (near) desc += near + ' creature' + (near > 1 ? 's are' : ' is') + ' beside you. ';
+    canvas.setAttribute('aria-label', desc);
+  }
+}
+
+const REDUCED = (typeof matchMedia === 'function') && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function draw() {
+  const now = performance.now();
+  const p = G.player;
+
+  // shake decay (not under reduced motion: no canvas shake, no flicker)
+  if (G.shake > 0) {
+    G.shake = Math.max(0, G.shake - 0.075);
+    const s = REDUCED ? 0 : G.shake * 6;
+    canvas.style.transform = s ? `translate(${(Math.random() * 2 - 1) * s}px, ${(Math.random() * 2 - 1) * s}px)` : '';
+  } else canvas.style.transform = '';
+
+  // the player's on-screen position this frame (sliding between cells)
+  const [pvx, pvy] = visPos(p, now, MOVE_MS);
+  let px = (pvx + 0.5) * CELL, py = (pvy + 0.5) * CELL;
+  if (p.lunge) {
+    const k = clamp((now - p.lunge.t) / 190, 0, 1);
+    const amt = Math.sin(k * Math.PI) * 0.42 * CELL;
+    px += p.lunge.dx * amt; py += p.lunge.dy * amt;
+  }
+  // the light pool follows the sliding sprite, so the room glides rather than jumps
+  G.px0 = pvx + 0.5; G.py0 = pvy + 0.5;
+  computeLightField(G.px0, G.py0);
+  const L = G.light;
+
+  // 1. scene, darkened by the light mask
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(sceneCanvas, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(maskCanvas, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  // cold light: desaturate the warm tiles toward steel-blue, leaving the dark alone
+  {
+    const w0 = warmth();
+    if (w0 < 0.5) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'color';
+      ctx.globalAlpha = clamp((0.5 - w0) * 1.9, 0, 0.85);
+      ctx.fillStyle = 'rgb(118,146,186)';
+      ctx.fillRect(0, 0, CW, CH);
+      ctx.restore();
+    }
+  }
+
+  // 2. warm glow around the lantern
+  let flick = REDUCED ? 1 : 1 + flameFlick(now);
+  if (p.lantern && p.torches <= 10 && !REDUCED) flick += Math.sin(now / 23) * 0.05 * (1 - p.torches / 12);
+  const warm = warmth();
+  const reach = radiusTarget();
+  if (p.lantern) {
+    const R = CELL * (reach + 0.6);
+    const g = ctx.createRadialGradient(px, py, 4, px, py, R);
+    g.addColorStop(0, `rgba(${Math.round(140 + 115 * warm)},${Math.round(170 + 26 * warm)},${Math.round(205 - 95 * warm)},${0.20 * flick})`);
+    g.addColorStop(0.35, `rgba(${Math.round(120 + 135 * warm)},${Math.round(150 + 16 * warm)},${Math.round(190 - 110 * warm)},${0.075 * flick})`);
+    g.addColorStop(1, 'rgba(255,150,60,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(px - R, py - R, R * 2, R * 2);
+    ctx.restore();
+  }
+
+  // 3. exit glow (cold, so it reads differently from the lantern)
+  {
+    const ex = G.exit, el = L[ex.y * W + ex.x];
+    if (el > 0.02) {
+      const epx = cellPx(ex.x), epy = cellPx(ex.y);
+      const a = clamp(el * 1.7, 0, 1);
+      const sealed = G.floor === FLOORS;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * (0.55 + 0.15 * Math.sin(now / 420));
+      const g = ctx.createRadialGradient(epx, epy, 2, epx, epy, CELL * 1.5);
+      g.addColorStop(0, sealed ? 'rgba(190,150,120,0.30)' : 'rgba(150,190,180,0.30)');
+      g.addColorStop(1, sealed ? 'rgba(190,150,120,0)' : 'rgba(150,190,180,0)');
+      ctx.fillStyle = g; ctx.fillRect(epx - CELL * 2, epy - CELL * 2, CELL * 4, CELL * 4);
+      ctx.restore();
+      if (sealed) {
+        // the hatch is drawn into the floor itself; the only overlay is a slow amber
+        // pulse on the rim once the lantern holds enough oil to pay it
+        const open = G.player.torches >= SEAL_COST;
+        if (open) {
+          ctx.save();
+          ctx.globalAlpha = clamp(0.35 + 0.25 * Math.sin(now / 260), 0, 1) * clamp(el * 1.4, 0, 1);
+          ctx.strokeStyle = '#e3ad62';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(epx, epy, CELL * 0.40 + 4, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+  // the seal opening: a short flare of light as the iron drinks and gives way
+  if (G.sealFlare && G.sealFlare.t > 0) {
+    const k = 1 - clamp(G.sealFlare.t, 0, 1);
+    const epx = cellPx(G.exit.x), epy = cellPx(G.exit.y);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = clamp(1 - k, 0, 1) * 0.8;
+    const g = ctx.createRadialGradient(epx, epy, 4, epx, epy, CELL * (2 + k * 6));
+    g.addColorStop(0, 'rgba(255,214,140,0.9)');
+    g.addColorStop(0.4, 'rgba(227,173,98,0.35)');
+    g.addColorStop(1, 'rgba(227,173,98,0)');
+    ctx.fillStyle = g; ctx.fillRect(epx - CELL * 9, epy - CELL * 9, CELL * 18, CELL * 18);
+    ctx.restore();
+  }
+
+  // 4. oil flasks
+  for (const it of G.items) {
+    const l = L[it.y * W + it.x];
+    const dp = dist([it.x, it.y], [p.x, p.y]);
+    const glint = l <= 0.02 && dp <= reach + 2.2 && hasLOS(p.x, p.y, it.x, it.y);
+    if (l <= 0.02 && !glint) continue;
+    const ix = cellPx(it.x), iy = cellPx(it.y);
+    ctx.save();
+    ctx.globalAlpha = glint ? 0.62 : clamp(l * 2.2, 0, 1);
+    if (glint) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(ix, iy + 2, 1, ix, iy + 2, 26);
+      g.addColorStop(0, `rgba(255,190,90,${0.22 + 0.1 * Math.sin(now / 300 + it.x)})`);
+      g.addColorStop(1, 'rgba(255,170,70,0)');
+      ctx.fillStyle = g; ctx.fillRect(ix - 28, iy - 26, 56, 56);
+      ctx.restore();
+    }
+    const bob = Math.sin(now / 520 + it.x * 1.7) * 1.2;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(ix, iy + 14, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7a5a2e';
+    ctx.beginPath(); ctx.arc(ix, iy + 4 + bob, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b98a48';
+    ctx.beginPath(); ctx.arc(ix, iy + 4 + bob, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8c27e';
+    ctx.beginPath(); ctx.arc(ix - 2, iy + 2 + bob, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a2b18';
+    ctx.fillRect(ix - 3, iy - 8 + bob, 6, 7);
+    ctx.fillStyle = '#1f160c';
+    ctx.fillRect(ix - 4, iy - 11 + bob, 8, 3);
+    ctx.restore();
+  }
+
+  // 5. enemies
+  for (const e of G.enemies) {
+    const dying = !e.alive;
+    let deathK = 0;
+    if (dying) {
+      if (!e.deadAt) continue;
+      deathK = (now - e.deadAt) / FADE_MS;
+      if (deathK >= 1) continue;
+    }
+    const l = L[e.y * W + e.x];
+    const d = cheb([e.x, e.y], [p.x, p.y]);
+    if (!dying && l <= 0.03 && d > 2.5) continue;
+    const [evx, evy] = visPos(e, now, WALK_MS);
+    let ex = (evx + 0.5) * CELL, ey = (evy + 0.5) * CELL;
+    if (e.lunge) {
+      const k = clamp((now - e.lunge.t) / 190, 0, 1);
+      const amt = Math.sin(k * Math.PI) * 0.5 * CELL;
+      ex += e.lunge.dx * amt; ey += e.lunge.dy * amt;
+    }
+    const a = (l > 0.03 ? clamp(0.25 + l * 1.9, 0, 1) : 0.5) * (dying ? Math.max(0, 1 - deathK) : 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    if (dying) {
+      const sc = 1 + deathK * 0.35;
+      ctx.translate(ex, ey + 6); ctx.scale(sc, sc); ctx.translate(-ex, -ey - 6);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(ex, ey + 15, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (e.type === K.PALE) {
+      const still = e.frozen;
+      const trem = still ? 0 : Math.sin(now / 55 + e.x * 3.1) * 0.7;      ctx.save();
+      if (still) ctx.globalAlpha = Math.min(1, ctx.globalAlpha * 1.15);
+      // long arms, pale skin, no face to speak of
+      ctx.strokeStyle = '#b9b3a4'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex - 5 + trem, ey + 2); ctx.lineTo(ex - 13 + trem, ey + 12); ctx.moveTo(ex + 5 + trem, ey + 2); ctx.lineTo(ex + 13 + trem, ey + 12); ctx.stroke();
+      ctx.fillStyle = still ? '#c9c4b6' : '#a8a294';
+      ctx.beginPath(); ctx.ellipse(ex + trem, ey - 1, 7.5, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = still ? '#ddd8ca' : '#bbb5a6';
+      ctx.beginPath(); ctx.ellipse(ex + trem, ey - 15, 5.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+      // hollow eyes: dark when stone, glinting when running
+      ctx.fillStyle = still ? '#2a2722' : '#f2efe6';
+      ctx.beginPath(); ctx.arc(ex - 2.2 + trem, ey - 15, 1.5, 0, Math.PI * 2); ctx.arc(ex + 2.2 + trem, ey - 15, 1.5, 0, Math.PI * 2); ctx.fill();
+      if (still) {
+        // a rime of frost where the light pins it
+        ctx.strokeStyle = 'rgba(190,214,230,0.55)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(ex, ey - 3, 12, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (e.type === K.WALKER) {
+      // walker: low, wide and hunched, long arms out to both sides. A horizontal
+      // silhouette — the opposite of the pale thing's tall column.
+      const bob = Math.sin(now / 260 + e.x * 2.1 + e.y) * 1.5;
+      ctx.strokeStyle = '#2a1a16'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex - 7, ey + 12); ctx.lineTo(ex - 9, ey + 18); ctx.moveTo(ex + 7, ey + 12); ctx.lineTo(ex + 9, ey + 18); ctx.stroke();
+      ctx.fillStyle = '#3d2620';
+      ctx.beginPath(); ctx.ellipse(ex, ey + 5 + bob, 15, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2a1a16';
+      ctx.beginPath(); ctx.ellipse(ex, ey - 4 + bob, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // arms spread wide and low, reaching
+      ctx.strokeStyle = '#3d2620'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(ex - 12, ey + 4 + bob); ctx.lineTo(ex - 19, ey + 11 + bob); ctx.moveTo(ex + 12, ey + 4 + bob); ctx.lineTo(ex + 19, ey + 11 + bob); ctx.stroke();
+      ctx.fillStyle = '#ff5a3c';
+      ctx.beginPath(); ctx.arc(ex - 3, ey - 4 + bob, 1.9, 0, Math.PI * 2); ctx.arc(ex + 3, ey - 4 + bob, 1.9, 0, Math.PI * 2); ctx.fill();
+    } else if (e.type === K.STALKER) {
+      const sway = Math.sin(now / 380 + e.y * 1.3) * 2;
+      ctx.strokeStyle = '#2c3628'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex - 4, ey + 8); ctx.lineTo(ex - 5, ey + 20); ctx.moveTo(ex + 4, ey + 8); ctx.lineTo(ex + 5, ey + 20); ctx.stroke();
+      ctx.fillStyle = '#33402e';
+      ctx.beginPath(); ctx.ellipse(ex + sway * 0.3, ey - 1, 7, 15, sway * 0.02, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#263021';
+      ctx.beginPath(); ctx.ellipse(ex + sway * 0.6, ey - 15, 6, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#33402e'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(ex - 5, ey - 4); ctx.lineTo(ex - 12 - sway, ey + 8); ctx.moveTo(ex + 5, ey - 4); ctx.lineTo(ex + 12 + sway, ey + 8); ctx.stroke();
+      ctx.fillStyle = '#9ee07f';
+      ctx.beginPath(); ctx.arc(ex - 2.6 + sway * 0.6, ey - 15, 1.6, 0, Math.PI * 2); ctx.arc(ex + 2.6 + sway * 0.6, ey - 15, 1.6, 0, Math.PI * 2); ctx.fill();
+    } else if (e.type === K.MOTH) {
+      // moth: two broad wings that beat slowly, a small body, a soft pale flutter.
+      // Readable at 40 px by silhouette: a wide W shape, not a tall figure.
+      const beat = Math.sin(now / 110 + e.x * 1.7 + e.y * 0.9);
+      const flap = 0.55 + 0.45 * beat;
+      const hover = Math.sin(now / 300 + e.x) * 2.5;
+      ctx.fillStyle = '#cfc7b3';
+      ctx.beginPath(); ctx.ellipse(ex - 9 * flap, ey - 2 + hover, 11 * flap + 3, 13, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex + 9 * flap, ey - 2 + hover, 11 * flap + 3, 13, 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8d8574';
+      ctx.beginPath(); ctx.ellipse(ex - 11 * flap, ey + 4 + hover, 6 * flap + 2, 7, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex + 11 * flap, ey + 4 + hover, 6 * flap + 2, 7, 0.5, 0, Math.PI * 2); ctx.fill();
+      // eye-spots on the wings
+      ctx.fillStyle = '#5e5546';
+      ctx.beginPath(); ctx.arc(ex - 10 * flap, ey - 3 + hover, 2.6, 0, Math.PI * 2); ctx.arc(ex + 10 * flap, ey - 3 + hover, 2.6, 0, Math.PI * 2); ctx.fill();
+      // body + antennae
+      ctx.fillStyle = '#3a3226';
+      ctx.beginPath(); ctx.ellipse(ex, ey - 1 + hover, 3, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3a3226'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ex, ey - 8 + hover); ctx.quadraticCurveTo(ex - 6, ey - 17 + hover, ex - 9, ey - 15 + hover);
+      ctx.moveTo(ex, ey - 8 + hover); ctx.quadraticCurveTo(ex + 6, ey - 17 + hover, ex + 9, ey - 15 + hover); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 6. the player and the lantern
+  {
+    const lit = p.lantern;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(px, py + 15, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // cloak
+    ctx.fillStyle = lit ? '#c08a48' : '#6b6257';
+    ctx.beginPath();
+    ctx.moveTo(px - 10, py + 12); ctx.quadraticCurveTo(px - 11, py - 8, px, py - 12);
+    ctx.quadraticCurveTo(px + 11, py - 8, px + 10, py + 12); ctx.closePath(); ctx.fill();
+    // hood shadow + face
+    ctx.fillStyle = '#231810';
+    ctx.beginPath(); ctx.ellipse(px, py - 5, 6.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = lit ? '#f0d3a4' : '#8b8377';
+    ctx.beginPath(); ctx.arc(px, py - 4, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a120b';
+    ctx.beginPath(); ctx.arc(px - 1.6, py - 4, 1.1, 0, Math.PI * 2); ctx.arc(px + 1.6, py - 4, 1.1, 0, Math.PI * 2); ctx.fill();
+    // arm + lantern
+    ctx.strokeStyle = lit ? '#c08a48' : '#6b6257'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(px + 7, py - 1); ctx.lineTo(px + 14, py + 1); ctx.stroke();
+    const lx = px + 15, ly = py + 7;
+    G.lanternX = lx; G.lanternY = ly;
+    ctx.strokeStyle = '#3a2b18'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(lx, ly - 8); ctx.lineTo(lx, ly - 4); ctx.stroke();
+    ctx.fillStyle = '#3a2b18';
+    ctx.fillRect(lx - 4, ly - 5, 8, 2);
+    ctx.fillRect(lx - 4, ly + 5, 8, 2);
+    ctx.fillStyle = lit ? (p.shaded ? '#b9cde2' : '#ffcf7a') : '#2a2622';
+    ctx.fillRect(lx - 3, ly - 3, 6, 8);
+    if (lit) {
+      const hw = warmth();
+      ctx.fillStyle = hw > 0.5 ? '#fff4d2' : '#cfe0f2';
+      ctx.beginPath(); ctx.arc(lx, ly + 1, (2.2 + 0.4 * Math.sin(now / 90)) * (p.shaded ? 0.8 : 1), 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(lx, ly + 1, 1, lx, ly + 1, p.shaded ? 18 : 30);
+      g.addColorStop(0, hw > 0.5 ? `rgba(255,200,110,${0.34 * flick})` : `rgba(150,190,235,${0.30 * flick})`);
+      g.addColorStop(1, 'rgba(255,180,90,0)');
+      ctx.fillStyle = g; ctx.fillRect(lx - 32, ly - 32, 64, 64);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 7. transient fx
+  for (const f of G.fx) {
+    const fx = cellPx(f.x), fy = cellPx(f.y);
+    if (f.type === 'ripple') {
+      ctx.save(); ctx.globalAlpha = f.t * 0.45;
+      ctx.strokeStyle = '#e3ad62'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(fx, fy + 10, 6 + (1 - f.t) * 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    } else if (f.type === 'ring') {
+      ctx.save();
+      ctx.globalAlpha = f.t * 0.6;
+      ctx.strokeStyle = f.color || '#e3ad62'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(fx, fy, (f.r || 6) * CELL * (1 - f.t * 0.35), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    } else if (f.type === 'text') {
+      ctx.save();
+      ctx.globalAlpha = clamp(f.t * 1.6, 0, 1);
+      ctx.fillStyle = f.color || '#ffd88a';
+      ctx.font = '700 17px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(f.text, fx, fy - 22 - (1 - f.t) * 22);
+      ctx.restore();
+    } else if (f.type === 'arc') {
+      // a bead of oil thrown from the flask's old cell into the lantern, on an arc
+      const k = 1 - f.t;
+      const ax0 = cellPx(f.fromX), ay0 = cellPx(f.fromY);
+      const bx = ax0 + (fx - ax0) * k, by = ay0 + (fy - ay0) * k - Math.sin(k * Math.PI) * CELL * 0.7;
+      ctx.save();
+      ctx.globalAlpha = clamp(f.t * 1.4, 0, 1);
+      ctx.fillStyle = f.color || '#e3ad62';
+      ctx.beginPath(); ctx.arc(bx, by, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= 0.35;
+      ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (f.type === 'burst') {
+      ctx.save(); ctx.globalAlpha = f.t;
+      ctx.strokeStyle = f.color; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + f.t;
+        const r0 = 4, r1 = 10 + (1 - f.t) * 18;
+        ctx.beginPath(); ctx.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0); ctx.lineTo(fx + Math.cos(a) * r1, fy + Math.sin(a) * r1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // 8. dust motes: they exist only inside lit air, drifting slowly, and fade at the edge
+  if (G.dust.length) {
+    ctx.save();
+    for (const m of G.dust) {
+      const cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL);
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
+      const l = L[cy * W + cx];
+      if (l <= 0.08) continue;
+      ctx.globalAlpha = 0.10 + l * 0.22;
+      ctx.fillStyle = '#ffe6bd';
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 9. sparks drifting off the lantern
+  if (G.embers.length) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of G.embers) {
+      const cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL);
+      const near = (cx >= 0 && cy >= 0 && cx < W && cy < H) ? Math.max(L[cy * W + cx], G.seen[cy * W + cx] ? 0.35 : 0) : 0;
+      const a = Math.max(0, m.life) * 0.85 * clamp(near * 1.6, 0, 1);
+      if (a <= 0.01) continue;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = m.color || '#ffbe6a';
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.size * (0.6 + m.life * 0.6), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 9. vignette, hurt flash, floor fade
+  const vg = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * 0.3, CW / 2, CH / 2, Math.max(CW, CH) * 0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, CW, CH);
+
+  if (G.hurt > 0) {
+    const a = clamp(G.hurt, 0, 1);
+    const rg = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * 0.18, CW / 2, CH / 2, Math.max(CW, CH) * 0.62);
+    rg.addColorStop(0, `rgba(170,30,18,${0.10 * a})`);
+    rg.addColorStop(1, `rgba(150,20,12,${0.42 * a})`);
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, CW, CH);
+  }
+  if (G.deathHold > 0) {
+    // the frame holds and goes cold: a slow red-black close over the last thing you saw
+    const k = clamp(G.deathHold, 0, 1);
+    ctx.fillStyle = `rgba(28,6,4,${0.55 * k})`;
+    ctx.fillRect(0, 0, CW, CH);
+  }
+  if (G.card && G.card.t > 0) {
+    const k = clamp(G.card.t, 0, 1);
+    const a = k > 0.75 ? (1 - k) / 0.25 : Math.min(1, k / 0.35);
+    ctx.save();
+    ctx.globalAlpha = clamp(a, 0, 1);
+    ctx.fillStyle = 'rgba(5,4,3,0.72)';
+    ctx.fillRect(0, CH / 2 - 64, CW, 128);
+    ctx.fillStyle = '#e3ad62';
+    ctx.font = '600 30px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(G.card.title.toUpperCase(), CW / 2, CH / 2 - 6);
+    ctx.fillStyle = '#bcb19c';
+    ctx.font = '13px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(G.card.sub, CW / 2, CH / 2 + 26);
+    ctx.restore();
+  }
+  if (G.fade > 0) {
+    ctx.fillStyle = `rgba(5,4,3,${clamp(G.fade, 0, 1)})`;
+    ctx.fillRect(0, 0, CW, CH);
+  }
+}
+
+// ───────────────────────── animation loop ─────────────────────────
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (document.hidden) { requestAnimationFrame(loop); return; }
+  if (G) {
+    // update fx
+    for (const f of G.fx) f.t -= dt * 2.4;
+    G.fx = G.fx.filter(f => f.t > 0);
+    // sparks: a slow smoke of them off the lantern, and a burst when something dies
+    if (G.player && G.player.lantern && !G.player.shaded && G.lanternX != null && ts - G.lastEmber > 85 && G.embers.length < 70) {
+      G.lastEmber = ts;
+      G.embers.push({ x: G.lanternX + (Math.random() - 0.5) * 5, y: G.lanternY - 3, vx: (Math.random() - 0.5) * 9, vy: -16 - Math.random() * 16, life: 1, max: 0.9 + Math.random() * 0.5, size: 1.4 + Math.random() * 1.1 });
+    }
+    for (const m of G.embers) {
+      m.x += m.vx * dt; m.y += m.vy * dt; m.vy -= 10 * dt; m.vx *= (1 - 0.8 * dt);
+      m.life -= dt / m.max;
+    }
+    G.embers = G.embers.filter(m => m.life > 0);
+    // dust: a few motes per lit cell, drifting in slow circles; they only exist where it is lit
+    if (G.player && G.player.lantern && G.dust.length < 90 && Math.random() < dt * 26) {
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * 3.4 * CELL;
+      G.dust.push({ x: G.px0 * CELL + Math.cos(a) * rr, y: G.py0 * CELL + Math.sin(a) * rr,
+                    vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 5 - 2,
+                    phase: Math.random() * 6.28, size: 0.9 + Math.random() * 1.2, age: 0, max: 3 + Math.random() * 5 });
+    }
+    for (const m of G.dust) {
+      m.age += dt;
+      m.x += (m.vx + Math.sin(m.age * 1.7 + m.phase) * 5) * dt;
+      m.y += (m.vy + Math.cos(m.age * 1.3 + m.phase) * 3) * dt;
+      m.vx *= (1 - 0.25 * dt); m.vy *= (1 - 0.25 * dt);
+    }
+    G.dust = G.dust.filter(m => m.age < m.max);
+    if (G.hurt > 0) G.hurt = Math.max(0, G.hurt - dt * 2.6);
+    if (G.fade > 0) G.fade = Math.max(0, G.fade - dt * 2.4);
+    if (G.sealFlare && G.sealFlare.t > 0) G.sealFlare.t = Math.max(0, G.sealFlare.t - dt * 1.4);
+    if (G.deathHold > 0) G.deathHold = Math.min(1, G.deathHold + dt * 1.1);
+    if (G.card && G.card.t > 0) G.card.t = Math.max(0, G.card.t - dt * 0.42);
+    draw();
+    if (AC) updateDrone();
+  }
+  requestAnimationFrame(loop);
+}
+
+// ───────────────────────── overlays ─────────────────────────
+function showOverlay() {
+  if (!overlayEl) return;
+  if (!overlayState) { overlayEl.classList.add('hidden'); overlayEl.classList.remove('at-title'); overlayEl.innerHTML = ""; return; }
+  overlayEl.classList.remove('hidden');
+  overlayEl.classList.toggle('at-title', overlayState === 'title');
+  if (overlayState === 'title') {
+    overlayEl.innerHTML = `<div class="panel">
+      <p class="lead">One light in the dark. Carry it down five floors — and pay the last door its oil.</p>
+      <p class="small">The lantern burns a little every turn. Oil keeps it alive, and its reach shrinks as the oil runs low.<br>
+      Walkers chase the light. Stalkers keep to the dark and strike when the light can't find them. Pale things freeze in the light and run when it leaves them. Moths want the flame, not you: they drink its oil, and only the hood hides it from them.</p>
+      <p class="small"><kbd>h</kbd> draws the hood: a small, cold light that burns slower and keeps the dark closer.</p>
+      <p class="small">Move with <kbd>wasd</kbd> or arrows. Walk into a creature to strike.<br>
+      <kbd>.</kbd> listens: the stairs answer when they are near. Reach the stairs to descend.</p>
+      <p class="small record"><span class="num">${dailySeed()}</span> today &nbsp;·&nbsp; best ${escapeHtml(recordLine(loadRecord().best))}</p>
+      <p class="small hintline"><kbd>Enter</kbd> begin &nbsp; <kbd>m</kbd> sound &nbsp; <kbd>r</kbd> new run</p>
+      <div class="btnrow">
+        <button id="btnStart">Light the lantern</button>
+        <button id="btnDaily" class="ghost">Daily</button>
+      </div>
+    </div>`;
+    overlayEl.querySelector('#btnStart').addEventListener('click', () => { ensureAudio(); sfx('title'); startDrone(); overlayState = null; showOverlay(); flash("The lantern is lit. The stairs are somewhere in the dark. Press . to listen."); renderAll(); });
+    overlayEl.querySelector('#btnDaily').addEventListener('click', () => { ensureAudio(); sfx('title'); startDrone(); newGame(dailySeed()); overlayState = null; showOverlay(); flash("Daily seed " + dailySeed() + ". The lantern is lit. Press . to listen."); renderAll(); });
+  } else if (overlayState === 'dead') {
+    overlayEl.innerHTML = `<div class="panel">
+      <h2>Darkness</h2>
+      <p>${escapeHtml(G.deathText || "You fall in the dark.")}</p>
+      <p class="stats"><span>floor ${G.floor}</span><span>${G.turn} turn${G.turn === 1 ? "" : "s"}</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span></p>
+      <p class="small">${G.player.lantern ? "The lantern was still lit." : "The lantern had gone out."}${G.killedBy ? " Killed by a " + (G.killedBy === "pale" ? "pale thing" : G.killedBy) + "." : ""}</p>
+      <p class="small record">${G.isBest ? "New best — first time down this far." : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
+      <div class="btnrow">
+        <button id="btnAgain">Try again</button>
+        <button id="btnNew" class="ghost">New seed</button>
+        <button id="btnShare" class="ghost">Copy result</button>
+      </div>
+    </div>`;
+    overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
+    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame((Math.random()*0xFFFFFFFF)>>>0); });
+    overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
+  } else if (overlayState === 'win') {
+    overlayEl.innerHTML = `<div class="panel">
+      <h2>Out</h2>
+      <p>You pay the iron its price, the seal drinks, and the stair opens onto cold air.</p>
+      <p class="stats"><span>five floors</span><span>${G.turn} turns</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span><span>${G.player.hp} of 8 left</span></p>
+      <p class="small">The lantern still burns — ${G.player.torches} measures to spare.</p>
+      <p class="small record">${G.isBest ? (G.prevBest ? "New best — " + G.turn + " turns." : "First run recorded.") : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
+      <div class="btnrow">
+        <button id="btnAgain">Play again</button>
+        <button id="btnNew" class="ghost">New seed</button>
+        <button id="btnShare" class="ghost">Copy result</button>
+      </div>
+    </div>`;
+    overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
+    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame((Math.random()*0xFFFFFFFF)>>>0); });
+    overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
+  }
+}
+function handleOverlayAction() {
+  if (overlayState === 'title') {
+    ensureAudio(); overlayState = null; showOverlay();
+    flash("The lantern is lit. The stairs are somewhere in the dark. Press . to listen.");
+    renderAll();
+  } else if (overlayState === 'dead' || overlayState === 'win') {
+    newGame((Math.random()*0xFFFFFFFF)>>>0);
+  }
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ───────────────────────── boot ─────────────────────────
+function boot() {
+  canvas = document.getElementById('game');
+  ctx = canvas.getContext('2d');
+  msgEl = document.getElementById('msg');
+  overlayEl = document.getElementById('overlay');
+  heartsEl = document.getElementById('hearts');
+  torchEl = document.getElementById('torch');
+  floorEl = document.getElementById('floor');
+  turnEl = document.getElementById('turn');
+  window.addEventListener('keydown', onKey);
+  const pad = document.getElementById('pad');
+  if (pad) pad.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    ev.preventDefault();
+    if (overlayState) { handleOverlayAction(); return; }
+    if (G.over) return;
+    const act = b.dataset.act;
+    if (act === 'up') tryMovePlayer(0, -1);
+    else if (act === 'down') tryMovePlayer(0, 1);
+    else if (act === 'left') tryMovePlayer(-1, 0);
+    else if (act === 'right') tryMovePlayer(1, 0);
+    else if (act === 'wait') playerWait();
+    else if (act === 'hood') toggleHood();
+    else if (act === 'sound') { G.audioOn = !G.audioOn; if (!G.audioOn) stopDrone(); else if (AC) startDrone(); flash(G.audioOn ? "sound on" : "sound off"); renderAll(); }
+  });
+  // swipe on the map, for phones
+  let touchStart = null;
+  canvas.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; touchStart = { x: ev.clientX, y: ev.clientY }; });
+  canvas.addEventListener('pointerup', (ev) => {
+    if (!touchStart || overlayState || G.over) { touchStart = null; return; }
+    const dx = ev.clientX - touchStart.x, dy = ev.clientY - touchStart.y; touchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) tryMovePlayer(dx > 0 ? 1 : -1, 0);
+    else tryMovePlayer(0, dy > 0 ? 1 : -1);
+  });
+  titleScene();
+  requestAnimationFrame(loop);
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+}
+</script>
+</body>
+</html>
