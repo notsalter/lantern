@@ -1,0 +1,6 @@
+node_modules/
+*.log
+qa/
+*.png
+!docs/assets/*.png
+test-results/
