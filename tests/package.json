@@ -1,0 +1,16 @@
+{
+  "name": "lantern-qa",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Playwright QA suite for the Lantern single-file roguelike.",
+  "type": "module",
+  "scripts": {
+    "test": "node run-all.mjs",
+    "test:quick": "node run-all.mjs --quick",
+    "shots": "node finalshots.mjs",
+    "balance": "node balance.mjs 200 balance_200.json"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
