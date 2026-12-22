@@ -1,0 +1,48 @@
+# Gameplay
+
+One sentence: **carry the lantern down five floors and pay the last door 20 oil before your oil runs dry.**
+
+## The turn
+
+You and everything else move one cell per turn. Walls don't cost a turn. Every other action — a step, a wait/listen, drawing or raising the hood, stepping into the sealed hatch without the price — costs one turn and burns oil.
+
+At the start of a run the lantern holds **50**. Every turn burns 1, and an open (unhooded) lantern burns one extra measure **every 6 turns**. Reaching a new floor raises the lantern to **22** if it is below that; it never lowers it. A flask of oil adds **22** (cap 60).
+
+When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2.3 cells and the dark takes **1 hp every other turn** until you find oil. The run starts with 8 hp.
+
+## The light
+
+- Reach is a function of oil and hood state: about **4.6 cells** at empty to **8** at full, **3.2** hooded, **2.3** when out.
+- Light is blocked by walls and pillars, so corners and columns throw hard shadow wedges.
+- A tile you have seen stays visible as a cold, flat slate — memory, not light. You can navigate by it; nothing can hide in it.
+- Below 10 oil the reach stutters and the pips in the HUD pulse.
+
+## The four creatures
+
+| Creature | In light | In dark | Wounds | First floor |
+| --- | --- | --- | --- | --- |
+| **Walker** | hunts the light, steps every other round | same | 1 | 1 |
+| **Stalker** | backs away from lit cells, cannot be struck there | closes in, strikes only from the dark | 1 | 2 |
+| **Pale thing** | frozen solid while lit | two strides per round | 2 | 3 |
+| **Moth** | flies to an open lantern and drinks 8 oil, then rests 3 turns | blind, wanders | none — it never hurts you | 4 |
+
+- On floor 1 the only creature is the walker; floor 2 adds stalkers, floor 3 pale things, floor 4 the first moth, floor 5 a second moth. The floor card tells you what is new.
+- Walk into a creature to strike it. Every creature goes down in one hit — including the pale thing.
+- The moth only cares about the flame. **The hood hides the lantern from it**: hooded, it loses the light and wanders. That leaves three answers — hood it, kill it, or outrun it — and none of them is always right.
+- A creature that comes close announces itself: a sound cue per type that rises in three bands, and one line on the message strip ("Something moves in the dark.", "A moth flutters near the light.").
+
+## The hood
+
+`h` draws the hood: the reach drops to 3.2 cells, the light turns steel-blue and cold, and the burn drops to the base 1 per turn. It is not a free saving — the cone of vision is what keeps you alive — but a **well-timed** hood (when the oil is tight and nothing is close) is worth real points; hood-spam loses them. See [BALANCE.md](BALANCE.md).
+
+## The stairs and the last door
+
+- Each floor has one stair, placed in the farthest room from your start. Walking onto it descends and raises the lantern to at least 22.
+- ` `.` listens: within 7 steps the message strip names a direction and a rough distance ("the stair wind comes from the north — close").
+- **Floor 5's stair is sealed**: a riveted iron hatch with `20` cut into the plate. Step on it with 20 oil and you pay, it flares, and you win. Step on it with less and the message says exactly how short you are, and the turn is spent.
+
+Remaining oil at the win is shown on the win screen; the run's stats (turns, kills, oil) are kept in the record.
+
+## The record
+
+`localStorage` key `lantern.v1` holds the best run and the last ten runs; reads and writes are wrapped in try/catch so a browser that refuses storage degrades silently. A run is better if it won, then if it went deeper, then if it was faster. The title screen shows the daily seed (derived from the local date) and the best run; the death and win screens show "New best" or the best beside you. "Copy result" copies one plain-text line.

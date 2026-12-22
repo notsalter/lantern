@@ -1,0 +1,23 @@
+# Changelog
+
+What got added, in order, and what was rejected. Git history has the commits; this is the shape of the work.
+
+## 1.0.0 — the finished game
+
+- **Light engine.** Exact grid-DDA shadowcasting polygon with a warmth-tinted radial falloff; pillars in most rooms that throw shadow wedges; a cold slate remembered-map layer; layered-noise flame sway; a radius that eases over 260 ms; dust motes only in lit air.
+- **Four creatures.** Walker (hunts light), stalker (flees it, strikes from dark), pale thing (freezes in light, two strides in dark, 2 damage), and the **moth** — it flies to an open lantern and drinks 8 oil, ignores the player, and loses the lantern entirely when it is hooded. Distinct silhouettes and per-type proximity cues.
+- **The last door.** Floor 5's stair is a riveted iron hatch with `20` cut into the plate. It drinks 20 oil; short of it, the message says exactly how short and the turn is spent.
+- **Sound.** Per-floor drone (48 → 36 Hz, a fifth added deep down), five footstep timbres, proximity cues that rise in three bands, a deepening heartbeat, hood/unhood, seal, title click. Mute never opens an AudioContext.
+- **The record.** `lantern.v1` in localStorage: best run, last ten runs, daily seed, share line with clipboard fallback.
+- **Feel.** Fixed title tableau, a 480 ms held reddening death frame before the panel, pickup arcs, floor-descend card, stat chips, reduced motion in canvas.
+- **Accessibility & touch.** Landscape phone grid, safe-area insets, 48 px targets, focus rings, hollow health pips, `aria-live`, canvas aria-label.
+- **Balance.** 200-seed sweeps: start 50, descend raises to 22, flask +22, seal 20, hood burn gap 1/6, walkers every other round, 2 + floor/2 flasks. Naive 8.0 / explorer 30.0 / planner 62.5 against targets of <10 / 25–45 / 55–70.
+
+## Rejected along the way
+
+- Pixel-marching raycast at 0.45 px steps for the light — 4.16 ms/frame against a 2 ms budget; DDA is exact and ~4× faster.
+- Drawing the sealed door as an overlay ring and number — it read as a floating UI badge. It is a hatch drawn into the floor.
+- A moth that wounds the player — that duplicated the walker's question. Attacking the lantern made the hood a real choice.
+- Stereo panning for creature cues — sparse, short cues; panning read as noise.
+- A harsher hood burn (every 4 turns) — it hurt the careful bot more than the careless one at the tested rules.
+- One flask per floor — planner collapsed to 48%, naive to 2.5%.
