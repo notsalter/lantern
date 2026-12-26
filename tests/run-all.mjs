@@ -17,6 +17,7 @@ const suite = [
   ['features.mjs', [], 'checks'],
   ['moth.mjs', [], 'checks'],
   ['seal.mjs', [], 'checks'],
+  ['fairness.mjs', [], 'checks'],
   ['record.mjs', [], 'checks'],
   ['audio.mjs', [], 'checks'],
   ['a11y.mjs', [], 'checks'],

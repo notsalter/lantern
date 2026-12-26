@@ -353,8 +353,11 @@ function carveCorridor(cells, x1, y1, x2, y2, R) {
 }
 
 // ───────────────────────── new game ─────────────────────────
-function newGame(seed) {
+function newGame(seed, state = 'title') {
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  const audioOn = G?.audioOn ?? true;
+  stopDrone();
   G = {
     seed: seed >>> 0,
     floor: 1,
@@ -368,7 +371,7 @@ function newGame(seed) {
     over: false,
     won: false,
     message: "",
-    audioOn: true,
+    audioOn,
     fx: [],          // transient visuals
     embers: [],      // lantern sparks
     shake: 0,
@@ -386,7 +389,8 @@ function newGame(seed) {
   };
   buildFloor(G.floor, true);
   G.card = null;
-  overlayState = 'title';
+  updateExploration();
+  overlayState = state;
   showOverlay();
   renderAll();
 }
@@ -396,6 +400,7 @@ function newGame(seed) {
 const TITLE_SEED = 1;
 function titleScene() {
   newGame(TITLE_SEED);
+  G.tableau = true;
   G.enemies = [];
   // one oil flask in the starting room keeps the light from being a lonely dot
   const room = G.rooms.find(r => G.player.x >= r.x && G.player.x < r.x + r.w && G.player.y >= r.y && G.player.y < r.y + r.h) || G.rooms[0];
@@ -503,39 +508,62 @@ function itemAt(x, y) {
 
 // ───────────────────────── line of sight / light ─────────────────────────
 function hasLOS(x0, y0, x1, y1) {
-  // Bresenham; walls block
-  let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
-  let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  let err = dx - dy, x = x0, y = y0;
-  while (true) {
-    if (x === x1 && y === y1) return true;
-    const e2 = 2 * err;
-    if (e2 > -dy) { err -= dy; x += sx; }
-    if (e2 < dx) { err += dx; y += sy; }
-    if (x === x1 && y === y1) return true;
-    if (isWall(x, y)) return false;
-  }
+  return cellVisible(x0 + 0.5, y0 + 0.5, x1 + 0.5, y1 + 0.5);
 }
+
+function cellLight(px, py, tx, ty, reach) {
+  const d = Math.hypot(tx - px, ty - py);
+  if (d > reach || !cellVisible(px, py, tx, ty)) return 0;
+  return Math.pow(1 - d / (reach + 0.9), 0.62);
+}
+
 function lightAt(x, y) {
-  // returns 0..1 brightness at cell, given the current lantern reach and walls
   const p = G.player;
-  const d = dist([x,y],[p.x,p.y]);
-  const r = lightRadius();
-  if (d > r + 1.5) return 0;
-  if (!hasLOS(p.x, p.y, x, y)) return 0;
-  const f = Math.pow(1 - d / (r + 0.9), 0.62);
-  return clamp(f, 0, 1);
+  return cellLight(p.x + 0.5, p.y + 0.5, x + 0.5, y + 0.5, lightRadius());
+}
+
+function updateExploration() {
+  const p = G.player, reach = lightRadius();
+  for (let y = Math.max(1, Math.ceil(p.y - reach)); y <= Math.min(H - 2, Math.floor(p.y + reach)); y++) {
+    for (let x = Math.max(1, Math.ceil(p.x - reach)); x <= Math.min(W - 2, Math.floor(p.x + reach)); x++) {
+      if (isWall(x, y) || !cellLight(p.x + 0.5, p.y + 0.5, x + 0.5, y + 0.5, reach)) continue;
+      const i = y * W + x;
+      G.seen[i] = 1;
+      if (isWall(x - 1, y)) G.seen[i - 1] = 1;
+      if (isWall(x + 1, y)) G.seen[i + 1] = 1;
+      if (isWall(x, y - 1)) G.seen[i - W] = 1;
+      if (isWall(x, y + 1)) G.seen[i + W] = 1;
+    }
+  }
 }
 
 // ───────────────────────── input ─────────────────────────
+function freshSeed() {
+  const seed = Math.floor(Math.random() * 0x100000000);
+  return seed === G.seed ? (seed + 1) >>> 0 : seed;
+}
+
+function startRun(daily = false) {
+  if (daily || G.tableau) newGame(daily ? dailySeed() : freshSeed(), null);
+  else { overlayState = null; showOverlay(); }
+  sfx('title');
+  startDrone();
+  flash(daily ? "Daily seed " + G.seed + ". The lantern is lit. Press . to listen."
+    : "The lantern is lit. The stairs are somewhere in the dark. Press . to listen.");
+  renderAll();
+}
+
 function onKey(e) {
   const key = e.key;
   if (key === 'm' || key === 'M') { G.audioOn = !G.audioOn; if (!G.audioOn) stopDrone(); else if (AC) startDrone(); flash(G.audioOn ? "sound on" : "sound off"); renderAll(); return; }
   if (key === 'h' || key === 'H') { toggleHood(); return; }
-  if (key === 'r' || key === 'R') { newGame(G.seed ^ 0x9e3779b9); return; }
-  if (overlayState === 'title' || overlayState === 'dead' || overlayState === 'win') {
-    if (key === 'Enter' || key === ' ') { e.preventDefault(); handleOverlayAction(); return; }
-    if (overlayState === 'dead' && (key === 'r' || key === 'R')) { newGame(G.seed ^ 0x9e3779b9); return; }
+  if (key === 'r' || key === 'R') { if (!e.repeat) newGame(freshSeed()); return; }
+  const activate = key === 'Enter' || key === ' ';
+  if (activate && e.target instanceof HTMLButtonElement) return;
+  if (overlayState) {
+    if (activate && !e.repeat) {
+      e.preventDefault(); handleOverlayAction();
+    }
     return;
   }
   if (G.over) return;
@@ -546,7 +574,12 @@ function onKey(e) {
   tryMovePlayer(dir[0], dir[1]);
 }
 
+function isCardinalStep(dx, dy) {
+  return Number.isInteger(dx) && Number.isInteger(dy) && Math.abs(dx) + Math.abs(dy) === 1;
+}
+
 function tryMovePlayer(dx, dy) {
+  if (!isCardinalStep(dx, dy) || G.over || overlayState) return;
   const nx = G.player.x + dx, ny = G.player.y + dy;
   if (isWall(nx, ny)) { sfx('bump'); return; }
   const now = performance.now();
@@ -568,7 +601,12 @@ function tryMovePlayer(dx, dy) {
     endTurn();
     return;
   }
-  // start the slide from wherever the sprite looks like it is now
+  if (G.floor === FLOORS && nx === G.exit.x && ny === G.exit.y && G.player.torches < SEAL_COST) {
+    flash("The stair is sealed in iron. It wants " + SEAL_COST + " measures of oil; you have " + G.player.torches + ".");
+    sfx('bump');
+    endTurn();
+    return;
+  }
   const [cvx, cvy] = visPos(G.player, now, MOVE_MS);
   G.player.x = nx; G.player.y = ny;
   markMove(G.player, cvx, cvy, now);
@@ -580,28 +618,23 @@ function tryMovePlayer(dx, dy) {
   if (it) {
     G.items = G.items.filter(i => i !== it);
     if (it.type === K.OIL) {
-      G.player.torches = Math.min(G.player.torchMax, G.player.torches + OIL_GAIN);
+      const gain = Math.min(OIL_GAIN, G.player.torchMax - G.player.torches);
+      G.player.torches += gain;
       G.stats.oil++;
       flash("You find a flask of oil. The lantern holds a little longer.");
-      G.fx.push({ type: 'text', x: nx, y: ny, text: '+' + OIL_GAIN, color: '#ffd88a', t: 1 });
-      G.fx.push({ type: 'arc', x: nx, y: ny, fromX: G.player.x - (nx - G.player.x), fromY: G.player.y - (ny - G.player.y), t: 1, color: '#e3ad62' });
+      G.fx.push({ type: 'text', x: nx, y: ny, text: '+' + gain, color: '#ffd88a', t: 1 });
+      G.fx.push({ type: 'arc', x: nx, y: ny, fromX: nx - dx, fromY: ny - dy, t: 1, color: '#e3ad62' });
       sfx('pickup');
     }
   }
   // exit?
   if (nx === G.exit.x && ny === G.exit.y) {
     if (G.floor === FLOORS) {
-      // the last stair is sealed and drinks oil to open
-      if (G.player.torches >= SEAL_COST) {
-        G.player.torches -= SEAL_COST;
-        G.sealFlare = { t: 1 };
-        sfx('seal');
-        win();
-        return;
-      }
-      flash("The stair is sealed in iron. It wants " + SEAL_COST + " measures of oil — you have " + G.player.torches + ".");
-      sfx('bump');
-      endTurn();
+      G.player.torches -= SEAL_COST;
+      G.player.lantern = G.player.torches > 0;
+      G.sealFlare = { t: 1 };
+      sfx('seal');
+      win();
       return;
     }
     if (G.player.torches > 0) { descend(); return; }
@@ -681,6 +714,7 @@ function endTurn() {
       else flash("The lantern is out. The dark is closing in — find oil.");
     }
   }
+  updateExploration();
   renderAll();
 }
 
@@ -703,7 +737,7 @@ function moveEnemies() {
     if (!e.alive) continue;
     noteProximity(e, p);
     // strike if already beside the player; never hit and move in the same turn
-    if (e.type !== K.MOTH && cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+    if (e.type !== K.MOTH && isCardinalStep(e.x - p.x, e.y - p.y)) {
       if (e.type === K.STALKER && p.lantern && lightAt(e.x, e.y) > 0.4) { stepAway(e, p); continue; }
       if (e.type === K.PALE && lightAt(e.x, e.y) > 0.25) continue; // stone does not bite
       attackPlayer(e);
@@ -720,7 +754,7 @@ function moveEnemies() {
       if (know) { e.alerted = true; e.memory = 4; }
       if (e.alerted && e.memory > 0) {
         e.memory--;
-        stepToward(e, p, true);
+        stepToward(e, p);
       } else if (rng(G.turn * 31 + e.x * 7 + e.y * 13 + G.seed)() < 0.35) {
         randomStep(e);
       }
@@ -733,7 +767,7 @@ function moveEnemies() {
       } else if (dist([e.x,e.y],[p.x,p.y]) <= 10) {
         // a stalker closing in from the dark makes itself heard
         if (!e.near && cheb([e.x,e.y],[p.x,p.y]) <= 4) { e.near = true; flash("Something moves in the dark."); }
-        stepToward(e, p, false);
+        stepToward(e, p);
         e.alerted = true;
       } else {
         if (rng(G.turn * 17 + e.x * 7 + e.y * 13 + G.seed)() < 0.4) randomStep(e);
@@ -747,13 +781,13 @@ function moveEnemies() {
       }
       if (e.frozen) e.frozen = false;
       if (dist([e.x,e.y],[p.x,p.y]) <= 12) {
-        stepToward(e, p, false);
-        if (cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+        stepToward(e, p);
+        if (isCardinalStep(e.x - p.x, e.y - p.y)) {
           if (!(p.lantern && lightAt(e.x, e.y) > 0.25)) { attackPlayer(e); if (p.hp <= 0) return; }
           continue;   // it spent its stride reaching you
         }
-        stepToward(e, p, false);
-        if (cheb([e.x,e.y],[p.x,p.y]) <= 1 && !(p.lantern && lightAt(e.x, e.y) > 0.25)) {
+        stepToward(e, p);
+        if (isCardinalStep(e.x - p.x, e.y - p.y) && !(p.lantern && lightAt(e.x, e.y) > 0.25)) {
           attackPlayer(e);
           if (p.hp <= 0) return;
         }
@@ -772,7 +806,7 @@ function moveEnemies() {
       }
       if (dist([e.x,e.y],[p.x,p.y]) <= 12) {
         if (!e.near && cheb([e.x,e.y],[p.x,p.y]) <= 4) { e.near = true; flash("A moth flutters near the light."); }
-        if (cheb([e.x,e.y],[p.x,p.y]) <= 1) {
+        if (isCardinalStep(e.x - p.x, e.y - p.y)) {
           // it settles on the lantern and drinks
           const sip = Math.min(8, p.torches);
           p.torches -= sip;
@@ -785,7 +819,7 @@ function moveEnemies() {
           if (p.torches <= 0) flash("The lantern gutters out. The dark closes in.");
           continue;
         }
-        stepToward(e, p, false);
+        stepToward(e, p);
       } else if (rng(G.turn * 19 + e.x * 7 + e.y * 3 + G.seed)() < 0.5) {
         randomStep(e);
       }
@@ -793,8 +827,16 @@ function moveEnemies() {
   }
 }
 
+function enemySteps(e) {
+  const p = G.player;
+  return [[0,-1],[0,1],[-1,0],[1,0]].filter(([dx, dy]) => {
+    const x = e.x + dx, y = e.y + dy;
+    return !(x === p.x && y === p.y) && !isWall(x, y) && !enemyAt(x, y);
+  });
+}
+
 function randomStep(e) {
-  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]) && !(e.x+d[0]===G.player.x && e.y+d[1]===G.player.y));
+  const opts = enemySteps(e);
   if (!opts.length) return;
   const d = opts[Math.floor(rng(G.turn * 53 + e.x * 11 + e.y * 5 + G.seed)() * opts.length)];
   slideEnemy(e, d[0], d[1]);
@@ -805,8 +847,8 @@ function slideEnemy(e, dx, dy) {
   e.x += dx; e.y += dy;
   markMove(e, vx, vy, now);
 }
-function stepToward(e, target, walker) {
-  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]) && !(e.x+d[0]===target.x && e.y+d[1]===target.y));
+function stepToward(e, target) {
+  const opts = enemySteps(e);
   if (!opts.length) return;
   opts.sort((a, b) => {
     const da = Math.abs((e.x+a[0]) - target.x) + Math.abs((e.y+a[1]) - target.y);
@@ -816,7 +858,7 @@ function stepToward(e, target, walker) {
   slideEnemy(e, opts[0][0], opts[0][1]);
 }
 function stepAway(e, target) {
-  const opts = [[0,-1],[0,1],[-1,0],[1,0]].filter(d => !isWall(e.x+d[0], e.y+d[1]) && !enemyAt(e.x+d[0], e.y+d[1]));
+  const opts = enemySteps(e);
   if (!opts.length) return;
   opts.sort((a, b) => {
     const da = Math.abs((e.x+a[0]) - target.x) + Math.abs((e.y+a[1]) - target.y);
@@ -849,6 +891,7 @@ function descend() {
   G.player.lantern = true;
   G.player.warnedLow = false;
   G.over = false;
+  updateExploration();
   let sub = "The stairs are somewhere in the dark.";
   if (G.floor === 3 && !G.taughtPale) { G.taughtPale = true; sub = "Something pale is here. Light freezes it; the dark lets it run."; }
   else if (G.floor === 4) sub = "Deeper. Moths are here — they drink the lantern, and the hood hides it.";
@@ -876,6 +919,8 @@ function win() {
   recordRun();
   sfx('win');
   overlayState = 'win';
+  flash('The iron seal opens.');
+  renderAll();
   showOverlay();
 }
 
@@ -1234,15 +1279,19 @@ function castRay(px, py, dx, dy, maxDist) {
   // distance from the origin to the next grid line in each axis
   let tMaxX = dx !== 0 ? ((dx > 0 ? (cx + 1) * CELL - px : px - cx * CELL) / Math.abs(dx)) : Infinity;
   let tMaxY = dy !== 0 ? ((dy > 0 ? (cy + 1) * CELL - py : py - cy * CELL) / Math.abs(dy)) : Infinity;
-  let t = 0;
-  for (let i = 0; i < 64; i++) {
+  let xSideBlocked = false, ySideBlocked = false;
+  for (let i = 0; i < W + H; i++) {
     const step = Math.min(tMaxX, tMaxY);
-    if (step > maxDist) return maxDist;
-    t = step;
-    if (tMaxX < tMaxY) { cx += sx; tMaxX += tDeltaX; }
+    if (step >= maxDist) return maxDist;
+    if (Math.abs(tMaxX - tMaxY) < 1e-7) {
+      // An exact diagonal needs one open side all the way along the ray.
+      xSideBlocked ||= isOpaque(cx + sx, cy);
+      ySideBlocked ||= isOpaque(cx, cy + sy);
+      if (xSideBlocked && ySideBlocked) return step;
+      cx += sx; cy += sy; tMaxX += tDeltaX; tMaxY += tDeltaY;
+    } else if (tMaxX < tMaxY) { cx += sx; tMaxX += tDeltaX; }
     else { cy += sy; tMaxY += tDeltaY; }
-    if (t > maxDist) return maxDist;
-    if (isOpaque(cx, cy)) return t;
+    if (isOpaque(cx, cy)) return step;
   }
   return maxDist;
 }
@@ -1251,9 +1300,9 @@ function castRay(px, py, dx, dy, maxDist) {
 function cellVisible(px0, py0, tx, ty) {
   const dx = tx - px0, dy = ty - py0;
   const len = Math.hypot(dx, dy);
-  if (len < 0.7) return true;
-  const hit = castRay(px0 * CELL + dx * 0.5, py0 * CELL + dy * 0.5, dx / len, dy / len, len - 0.05);
-  return hit >= len - 0.05;
+  if (len === 0) return true;
+  const distancePx = len * CELL;
+  return castRay(px0 * CELL, py0 * CELL, dx / len, dy / len, distancePx) === distancePx;
 }
 
 function radiusTarget() {
@@ -1273,26 +1322,19 @@ function radiusTarget() {
 }
 
 function computeLightField(px0, py0) {
-  const p = G.player;
   const r = radiusTarget();
   const px = px0 * CELL, py = py0 * CELL;
   const rpx = r * CELL;
   const L = G.light || (G.light = new Float32Array(W * H));
 
-  // --- cell brightness (used by gameplay: entities, exit, embers) ---------
+  // Sprite and particle brightness follows the tweened lamp, not map memory.
   const y0 = Math.max(0, Math.floor(py0 - r - 1)), y1 = Math.min(H - 1, Math.ceil(py0 + r + 1));
   const x0 = Math.max(0, Math.floor(px0 - r - 1)), x1 = Math.min(W - 1, Math.ceil(px0 + r + 1));
   L.fill(0);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const idx = y * W + x;
     if (G.map[y][x] === '#') continue;
-    const d = Math.hypot(x + 0.5 - px0, y + 0.5 - py0);
-    let f = 0;
-    if (d <= r) {
-      f = Math.pow(1 - d / (r + 0.9), 0.62);
-      if (!cellVisible(px0, py0, x + 0.5, y + 0.5)) f *= 0.05;
-    }
-    L[idx] = Math.max(0, f);
+    L[idx] = cellLight(px0, py0, x + 0.5, y + 0.5, r);
   }
   // walls take the brightness of the lit floor beside them (they are lit surfaces)
   for (let y = Math.max(1, y0 - 1); y <= Math.min(H - 2, y1 + 1); y++) for (let x = Math.max(1, x0 - 1); x <= Math.min(W - 2, x1 + 1); x++) {
@@ -1306,46 +1348,34 @@ function computeLightField(px0, py0) {
     }
     L[idx] = best;
   }
-  if (!G.seen) G.seen = new Uint8Array(W * H);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const idx = y * W + x;
-    if (L[idx] > 0.14) G.seen[idx] = 1;
-  }
 
   // --- the lit polygon (shadowcasting) ------------------------------------
   // rays to the corners of every wall/pillar cell within reach, plus circle samples
-  const corners = [];
+  const angles = [];
+  const corners = new Set();
   const R = Math.ceil(r) + 1;
+  const range = (rpx + CELL) ** 2;
   for (let cy = Math.floor(py0) - R; cy <= Math.floor(py0) + R; cy++) {
     for (let cx = Math.floor(px0) - R; cx <= Math.floor(px0) + R; cx++) {
-      if (!isWall(cx, cy)) continue;
-      for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const wx = (cx + ox) * CELL, wy = (cy + oy) * CELL;
-        const dx = wx - px, dy = wy - py;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > (rpx + CELL) * (rpx + CELL)) continue;
-        corners.push([dx, dy, d2]);
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H || !isWall(cx, cy)) continue;
+      for (let oy = 0; oy <= 1; oy++) for (let ox = 0; ox <= 1; ox++) {
+        const x = cx + ox, y = cy + oy, k = y * (W + 1) + x;
+        if (corners.has(k)) continue;
+        corners.add(k);
+        const dx = x * CELL - px, dy = y * CELL - py;
+        if (dx * dx + dy * dy > range) continue;
+        const a = Math.atan2(dy, dx);
+        angles.push(a - 0.0001, a + 0.0001);
       }
     }
   }
-  const N = 40;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    corners.push([Math.cos(a), Math.sin(a), -1]);
-  }
-  corners.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-  const pts = [];
-  const maxD = rpx + 1;
-  for (const [dx, dy, d2] of corners) {
-    let ux, uy, lim;
-    if (d2 < 0) { ux = dx; uy = dy; lim = rpx; }
-    else {
-      const len = Math.sqrt(d2) || 1;
-      ux = dx / len; uy = dy / len; lim = Math.min(len, rpx);
-    }
-    const d = castRay(px, py, ux, uy, Math.max(lim, 1));
-    pts.push([px + ux * Math.min(d, maxD), py + uy * Math.min(d, maxD)]);
-  }
+  for (let i = 0; i < 40; i++) angles.push(i * Math.PI / 20 - Math.PI);
+  angles.sort((a, b) => a - b);
+  const pts = angles.map(a => {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const d = castRay(px, py, dx, dy, rpx);
+    return [px + dx * d, py + dy * d];
+  });
 
   // paint the polygon into the mask with a radial falloff: bright at the lamp,
   // falling to zero at the reach. Walls outside it stay black.
@@ -1392,7 +1422,6 @@ function computeLightField(px0, py0) {
   m.fillStyle = grad;
   m.fillRect(0, 0, CW, CH);
   m.restore();
-  // keep the phones of the floor near the lamp in the mask (soft floor bounce)
   m.globalCompositeOperation = 'source-over';
 }
 
@@ -1594,8 +1623,7 @@ function draw() {
       if (deathK >= 1) continue;
     }
     const l = L[e.y * W + e.x];
-    const d = cheb([e.x, e.y], [p.x, p.y]);
-    if (!dying && l <= 0.03 && d > 2.5) continue;
+    if (l <= 0.03) continue;
     const [evx, evy] = visPos(e, now, WALK_MS);
     let ex = (evx + 0.5) * CELL, ey = (evy + 0.5) * CELL;
     if (e.lunge) {
@@ -1603,7 +1631,7 @@ function draw() {
       const amt = Math.sin(k * Math.PI) * 0.5 * CELL;
       ex += e.lunge.dx * amt; ey += e.lunge.dy * amt;
     }
-    const a = (l > 0.03 ? clamp(0.25 + l * 1.9, 0, 1) : 0.5) * (dying ? Math.max(0, 1 - deathK) : 1);
+    const a = clamp(0.25 + l * 1.9, 0, 1) * (dying ? Math.max(0, 1 - deathK) : 1);
     ctx.save();
     ctx.globalAlpha = a;
     if (dying) {
@@ -1914,8 +1942,8 @@ function showOverlay() {
         <button id="btnDaily" class="ghost">Daily</button>
       </div>
     </div>`;
-    overlayEl.querySelector('#btnStart').addEventListener('click', () => { ensureAudio(); sfx('title'); startDrone(); overlayState = null; showOverlay(); flash("The lantern is lit. The stairs are somewhere in the dark. Press . to listen."); renderAll(); });
-    overlayEl.querySelector('#btnDaily').addEventListener('click', () => { ensureAudio(); sfx('title'); startDrone(); newGame(dailySeed()); overlayState = null; showOverlay(); flash("Daily seed " + dailySeed() + ". The lantern is lit. Press . to listen."); renderAll(); });
+    overlayEl.querySelector('#btnStart').addEventListener('click', () => startRun());
+    overlayEl.querySelector('#btnDaily').addEventListener('click', () => startRun(true));
   } else if (overlayState === 'dead') {
     overlayEl.innerHTML = `<div class="panel">
       <h2>Darkness</h2>
@@ -1930,14 +1958,14 @@ function showOverlay() {
       </div>
     </div>`;
     overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
-    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame((Math.random()*0xFFFFFFFF)>>>0); });
+    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame(freshSeed()); });
     overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
   } else if (overlayState === 'win') {
     overlayEl.innerHTML = `<div class="panel">
       <h2>Out</h2>
       <p>You pay the iron its price, the seal drinks, and the stair opens onto cold air.</p>
       <p class="stats"><span>five floors</span><span>${G.turn} turns</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span><span>${G.player.hp} of 8 left</span></p>
-      <p class="small">The lantern still burns — ${G.player.torches} measures to spare.</p>
+      <p class="small">${G.player.torches ? `${G.player.torches} measures to spare.` : "The last drop was enough."}</p>
       <p class="small record">${G.isBest ? (G.prevBest ? "New best — " + G.turn + " turns." : "First run recorded.") : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
       <div class="btnrow">
         <button id="btnAgain">Play again</button>
@@ -1946,18 +1974,13 @@ function showOverlay() {
       </div>
     </div>`;
     overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
-    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame((Math.random()*0xFFFFFFFF)>>>0); });
+    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame(freshSeed()); });
     overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
   }
 }
 function handleOverlayAction() {
-  if (overlayState === 'title') {
-    ensureAudio(); overlayState = null; showOverlay();
-    flash("The lantern is lit. The stairs are somewhere in the dark. Press . to listen.");
-    renderAll();
-  } else if (overlayState === 'dead' || overlayState === 'win') {
-    newGame((Math.random()*0xFFFFFFFF)>>>0);
-  }
+  if (overlayState === 'title') startRun();
+  else if (overlayState === 'dead' || overlayState === 'win') newGame(G.seed);
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1973,11 +1996,9 @@ function boot() {
   turnEl = document.getElementById('turn');
   window.addEventListener('keydown', onKey);
   const pad = document.getElementById('pad');
-  if (pad) pad.addEventListener('pointerdown', (ev) => {
-    const b = ev.target.closest('button'); if (!b) return;
-    ev.preventDefault();
-    if (overlayState) { handleOverlayAction(); return; }
-    if (G.over) return;
+  if (pad) pad.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b || overlayState || G.over) return;
     const act = b.dataset.act;
     if (act === 'up') tryMovePlayer(0, -1);
     else if (act === 'down') tryMovePlayer(0, 1);

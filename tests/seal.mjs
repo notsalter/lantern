@@ -18,11 +18,11 @@ const stepOn = (oil) => p.evaluate((oil) => {
   G.player.x=ex.x-nb[0]; G.player.y=ex.y-nb[1]; G.player.ox=G.player.x; G.player.oy=G.player.y; G.player.ot=null;
   G.player.torches=oil; G.player.lantern=oil>0; G.player.hp=8;
   tryMovePlayer(nb[0], nb[1]);
-  return {won:G.won, over:G.over, overlay:overlayState, torches:G.player.torches, msg:G.message, turn:G.turn};
+  return {won:G.won, over:G.over, overlay:overlayState, torches:G.player.torches, msg:G.message, turn:G.turn, onHatch:G.player.x===ex.x && G.player.y===ex.y};
 }, oil);
 
 const sealed = await stepOn(8);
-check('sealed: <20 oil does not open, no win', sealed.won===false && sealed.torches===7 && /sealed in iron/.test(sealed.msg), sealed);
+check('sealed: <20 oil spends a turn but leaves you beside the hatch', sealed.won===false && !sealed.onHatch && sealed.turn===1 && sealed.torches===7 && /sealed in iron/.test(sealed.msg), sealed);
 
 const dry = await stepOn(0);
 check('sealed: dry player is told the price and not out', dry.won===false && /It wants 20/.test(dry.msg), dry);

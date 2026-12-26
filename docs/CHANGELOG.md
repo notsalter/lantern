@@ -1,5 +1,14 @@
 # Changelog
 
+## Fairness and replay
+
+- Four-way strikes and no shared player/enemy cell. Measuring the same legal inputs the player has replaces the old bot baseline.
+- Sprites and turn-based exploration share the light’s wall and pillar occlusion. Cosmetic flicker and movement no longer write map memory.
+- Normal starts generate a real run; same-seed retry, keyboard Daily and mute work consistently.
+- The sealed hatch leaves short players on the approach tile. Pickup text and the win HUD show actual fuel.
+
+The entries below describe the original release, not the current balance evidence.
+
 What got added, in order, and what was rejected. Git history has the commits; this is the shape of the work.
 
 ## 1.0.0 — the finished game

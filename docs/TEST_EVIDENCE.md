@@ -1,37 +1,17 @@
 # Test evidence
 
-The recorded numbers from the last full run at the shipped constants. Re-run `node run-all.mjs` from `tests/` to reproduce; the full command list and what each script covers are in [TESTING.md](TESTING.md).
+Run `cd tests && npm ci && npm test` on the current checkout with Playwright Chromium installed. Local verification used the lockfile and Chromium on Linux ARM64.
 
-## Suite
-
-| script | result |
+| Check | Result |
 | --- | --- |
-| `verify.mjs` | PASS 14, FAIL 0 |
-| `features.mjs` | PASS 10, FAIL 0 |
-| `moth.mjs` | PASS 5, FAIL 0 |
-| `seal.mjs` | PASS 5, FAIL 0 |
-| `record.mjs` | PASS 12, FAIL 0 |
-| `audio.mjs` | PASS 6, FAIL 0 |
-| `a11y.mjs` | PASS 19, FAIL 0 |
-| `fuzz.mjs` | PASS 6, FAIL 0 — 2,000 inputs, 0 exceptions, 0 invariant breaks |
-| `fuzz1.mjs` | 2,000 inputs, 0 exceptions, 0 invariant breaks (9 wins, 57 deaths triggered) |
-| `final.mjs` | keyboard-only, seed 10: won, floor 6, turn 81, hp 4 |
-| `baseline.mjs` | light recompute **0.8–1.1 ms**, rAF median **16.7 ms**, 0 errors |
-| `keys.mjs`, `listen.mjs`, `anim2.mjs` | pass, 0 page errors |
-| `run-all.mjs` | **16/16 scripts passed** |
+| Full suite | 17/17 scripts passed |
+| Fairness regressions | 13 failures reproduced in the original build; all 17 checks pass, including the opposing-corner regression |
+| Sealed hatch | Closed hatch spends a turn and leaves the player outside; exact payment wins |
+| Keyboard replay | Seed 10 reaches the win screen on turn 85 with 4 health and 1 oil; the HUD also reads 1 oil |
+| Random-input fuzzers | Both passed, 2,000 inputs per script |
+| Light recompute | 0.37 ms and a 16.7 ms median frame interval in one local suite run; not a device benchmark |
+| Delivery | 97,351-byte `index.html`, no runtime dependencies |
 
-## Balance (200 seeds, `tests/balance_200.json`)
+The [current balance baseline](BALANCE.md) covers 200 seeds per bot. Every bot action passes the four-way move guard and the sweep checks for enemy/player overlap.
 
-| bot | win rate | median win | flasks per win | deaths by floor |
-| --- | --- | --- | --- | --- |
-| naive | 8.0% | 83 | 2.9 | 3: 34 · 4: 52 · 5: 98 |
-| explorer | 30.0% | 152 | 7.5 | 1: 2 · 2: 16 · 3: 34 · 4: 40 · 5: 48 |
-| planner | 62.5% | 111 | 5.1 | 2: 5 · 3: 19 · 4: 18 · 5: 33 |
-
-Window 500-turn leak bound: embers ≤ 62 (cap 70), fx decaying by `t > 0`, dust by `age < max`. Size **97,430 bytes**.
-
-## What was not tested
-
-- Browsers other than the Playwright Chromium build.
-- Audio by ear on a real device — the cues were proven to render non-zero offline and to build a live graph, not judged for pleasantness.
-- Human win rate; all balance numbers come from bots.
+No human win-rate study, cross-browser compatibility claim, or physical phone test. Audio tests check the generated signals, not listening comfort.

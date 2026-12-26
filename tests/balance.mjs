@@ -1,6 +1,5 @@
-// Phase-8 balance sweep: 200 seeds, three bots (naive beeline, frontier explorer, greedy risk-aware planner).
-// Drives the real model via newGame/tryMovePlayer/toggleHood; rendering is stubbed for speed
-// (the light field is still computed each turn so G.seen updates like the real game).
+// Simulate three policies against the real turn model. Rendering is stubbed, not exploration.
+// Reports bot results, not estimates of human win rates.
 // Usage: node balance.mjs [seeds] [out.json]
 import { launch, open, GAME_URL, ROOT, fs, path } from './harness.mjs';
 
@@ -14,11 +13,19 @@ await p.goto(GAME_URL);
 await p.waitForTimeout(300);
 const result = await p.evaluate(({seeds, override}) => {
   if (override) { const o = JSON.parse(override); for (const k of Object.keys(o)) { if (k==='FLOOR_REFILL') FLOOR_REFILL=o[k]; else if (k==='OIL_GAIN') OIL_GAIN=o[k]; else if (k==='OIL_START') OIL_START=o[k]; else if (k==='SEAL_COST') SEAL_COST=o[k]; else if (k==='BURN_OPEN') BURN_OPEN=o[k]; else if (k==='WALKER_CADENCE') WALKER_CADENCE=o[k]; else if (k==='OIL_PER_FLOOR_BASE') OIL_PER_FLOOR_BASE=o[k]; else if (k==='OIL_PER_FLOOR_DIV') OIL_PER_FLOOR_DIV=o[k]; } }
-  // stub the DOM side but keep the model's light field (G.seen is gameplay)
-  renderAll = () => { try { computeLightField(G.player.x+0.5, G.player.y+0.5); } catch(e){} };
-  draw = () => {}; renderHUD = () => {}; renderMsg = () => {}; flash = (t) => { G.message = t; }; sfx = () => {};
-  const DIRS=[[0,-1],[0,1],[-1,0],[1,0]], cell=(x,y)=>y*W+x;
-  const adj = () => G.enemies.find(e=>e.alive&&cheb([e.x,e.y],[G.player.x,G.player.y])<=1)||null;
+  renderAll = () => {}; buildScene = () => {}; flash = (t) => { G.message = t; }; sfx = () => {};
+  const DIRS = [STEPS.w, STEPS.s, STEPS.a, STEPS.d], cell=(x,y)=>y*W+x;
+  const adj = () => G.enemies.find(e => e.alive && isCardinalStep(e.x - G.player.x, e.y - G.player.y));
+  const playMove = tryMovePlayer;
+  tryMovePlayer = (dx, dy) => {
+    if (!DIRS.some(([x, y]) => x === dx && y === dy)) throw new Error(`Bot issued an illegal move: ${dx},${dy}`);
+    playMove(dx, dy);
+  };
+  const moveMobs = moveEnemies;
+  moveEnemies = () => {
+    moveMobs();
+    if (enemyAt(G.player.x, G.player.y)) throw new Error(`Enemy overlap: seed ${G.seed}, floor ${G.floor}, turn ${G.turn}`);
+  };
   function bfsStep(sx,sy,goals,avoid){ const N=W*H, prev=new Int32Array(N).fill(-2), q=new Int32Array(N); let qh=0,qt=0; const st=cell(sx,sy); prev[st]=-1; q[qt++]=st; let target=-1;
     while(qh<qt){ const u=q[qh++]; if(goals.has(u)&&u!==st){target=u;break;} const x=u%W,y=(u/W)|0; for(const [dx,dy] of DIRS){ const nx=x+dx,ny=y+dy; if(nx<0||ny<0||nx>=W||ny>=H||G.map[ny][nx]==='#') continue; const v=cell(nx,ny); if(prev[v]!==-2) continue; if(avoid&&enemyAt(nx,ny)) continue; prev[v]=u; q[qt++]=v; } }
     if(target<0) return null; let cur=target; while(prev[cur]!==-1&&prev[cur]!==st) cur=prev[cur]; if(cur===st) return null; return [cur%W,(cur/W)|0]; }
@@ -26,7 +33,7 @@ const result = await p.evaluate(({seeds, override}) => {
     while(qh<qt){ const u=q[qh++], x=u%W, y=(u/W)|0; for(const [dx,dy] of DIRS){ const nx=x+dx,ny=y+dy; if(nx<0||ny<0||nx>=W||ny>=H||G.map[ny][nx]==='#') continue; const v=cell(nx,ny); if(dist[v]<1e8) continue; dist[v]=dist[u]+1; q[qt++]=v; } }
     return dist; }
   const nearEnemy = r => { const q=G.player; return G.enemies.some(e=>e.alive&&Math.max(Math.abs(e.x-q.x),Math.abs(e.y-q.y))<=r); };
-  const done = (seed,name) => ({ seed, bot:name, won:!!G.won, floor:G.floor, turns:G.turn, hp:G.player.hp, oil:G.stats.oil, kills:G.stats.kills, death:G.won?'':(G.deathText||'stuck') });
+  const done = (seed,name) => ({ seed, bot:name, won:!!G.won, floor:G.floor, turns:G.turn, hp:G.player.hp, oil:G.stats.oil, kills:G.stats.kills, death:G.over && !G.won ? G.deathText : null });
 
   function naive(seed){
     newGame(seed); overlayState=null; let g=0;
@@ -54,10 +61,7 @@ const result = await p.evaluate(({seeds, override}) => {
   function planner(seed){
     newGame(seed); overlayState=null; let g=0;
     while(!G.over&&g++<3000){ const pl=G.player; const a=adj(); if(a){ tryMovePlayer(a.x-pl.x,a.y-pl.y); continue; }
-      // a well-timed hood: draw it when the oil is tight and nothing is near, raise it
-      // as soon as something closes. (Swept in hoodprobe2.mjs: this rule is worth ~+9
-      // points to the planner at BURN_OPEN 6; hood-spam cancels out, and at BURN_OPEN 4
-      // or 3 hooding loses at every rule.)
+      // Keep the hood policy fixed so rule changes can be compared on the same seeds.
       const wantHood = !nearEnemy(6) && (pl.torches <= 28 || G.floor >= 4);
       if (pl.lantern && !pl.shaded && wantHood) { toggleHood(); continue; }
       if (pl.lantern && pl.shaded && (nearEnemy(4) || !wantHood)) { toggleHood(); continue; }
@@ -82,11 +86,12 @@ const result = await p.evaluate(({seeds, override}) => {
 function summarize(rows) {
   const n = rows.length, wins = rows.filter(r => r.won);
   const byFloor = {}; const deaths = {};
-  for (const r of rows) if (!r.won) { byFloor[r.floor] = (byFloor[r.floor]||0)+1; deaths[r.death] = (deaths[r.death]||0)+1; }
+  const incomplete = rows.filter(r => !r.won && !r.death).length;
+  for (const r of rows) if (r.death) { byFloor[r.floor] = (byFloor[r.floor]||0)+1; deaths[r.death] = (deaths[r.death]||0)+1; }
   const ts = wins.map(r => r.turns).sort((a,b)=>a-b);
-  return { n, wins: wins.length, winRate:+(wins.length/n*100).toFixed(1), medianWinTurns: ts.length?ts[Math.floor(ts.length/2)]:null,
+  return { n, wins: wins.length, incomplete, winRate:+(wins.length/n*100).toFixed(1), medianWinTurns: ts.length?ts[Math.floor(ts.length/2)]:null,
     avgOilWins: wins.length?+(wins.reduce((a,r)=>a+r.oil,0)/wins.length).toFixed(2):null,
-    floor1DeathShare: byFloor[1]? +(byFloor[1]/(n-wins.length)*100).toFixed(1):0, deathsByFloor: byFloor, deathText: deaths };
+    floor1DeathShare: byFloor[1]? +(byFloor[1]/(n-wins.length-incomplete)*100).toFixed(1):0, deathsByFloor: byFloor, deathText: deaths };
 }
 const summary = { seeds, cfg: result.cfg, bots: {} };
 for (const name of ['naive','explorer','planner']) summary.bots[name] = summarize(result[name]);
@@ -94,3 +99,4 @@ console.log(JSON.stringify(summary, null, 1));
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ summary, raw: result }, null, 1));
 console.log('errors', JSON.stringify(errs));
 await b.close();
+if (errs.length) process.exitCode = 1;
