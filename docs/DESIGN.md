@@ -2,7 +2,7 @@
 
 ## The specific things
 
-- **One file, no dependencies.** `index.html` is the game: markup, CSS, one `<script>`, about 103 KB. No build step, no network, opens over `file://`. That constraint is why the game exists at all — it can be a tab.
+- **One file, no dependencies.** `index.html` is the game: markup, CSS, one `<script>`, about 105 KB. No build step, no network, opens over `file://`. That constraint is why the game exists at all — it can be a tab.
 - **One state object.** `G` holds everything the rules need; `newGame(seed)` rebuilds it; model functions (`generateFloor`, `tryMovePlayer`, `endTurn`, `computeLightField`) are pure enough to drive from the console. Seeded runs replay identically.
 - **The light is the main character.** The lit region is a polygon traced by exact grid-DDA rays from the lantern to every nearby wall corner plus a circle sample ring, clipped and filled with a radial falloff tinted by a `warmth()` value (amber when full, steel-blue when hooded, grey when out). Walls and pillars throw hard shadows. A separate flat cold slate wash is drawn under seen-but-unlit cells: memory, not fog.
 - **Three states of dark.** Unseen is black. Seen is cold, flat slate. Lit is warm with falloff. The whole map reads at a glance from those three values without a single label.
@@ -42,6 +42,12 @@ Listening searches a small number of walkable tiles, independent of the rendered
 ## Discovery and motion
 
 Turn resolution records explored cells using the lantern’s grid position and unflickered reach. The renderer uses the same ray and falloff from the interpolated position so shadows move smoothly without a frame revealing extra cells permanently. Corner rays extend past each visible edge so the hard shadow comes from walls, not from an arbitrary ray length.
+
+## First-light layout
+
+A quiet entry for first-time and returning roguelike players: amber on stone, with balanced energy, a consistent flow that splits on short landscape screens, and restrained motion (2 / 2 / 2). The lit title room is the image; Start is the accent. The rules sit under Field notes so players can enter immediately or read at their own pace.
+
+The parchment and amber keep interface text legible against dark surfaces. Existing monospace text stays compact and keeps seed and fuel digits aligned. The playfield scales from the available height, reserving room for the status and pad. On short landscape screens, the title or result panel takes the side column that would otherwise hold the pad. The panel can scroll; the actions sit before the longer reading. All of this is CSS and native controls, not a second screenset.
 
 ## Accessibility
 

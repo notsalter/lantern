@@ -14,11 +14,13 @@
   html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); }
   body {
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --board-w:clamp(135px, calc((100dvh - 186px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .75), 600px);
+    --layout-w:min(100%, max(292px, var(--board-w)));
     font-size: 14px; line-height:1.4; min-height:100vh;
     display:flex; flex-direction:column; align-items:center;
     padding: calc(14px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
   }
-  header { width:100%; max-width: 600px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
+  header { width:var(--layout-w); display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
   h1 { font-size: 20px; letter-spacing: 0.32em; margin:0; font-weight:600; color:var(--accent); text-transform:uppercase; }
   .sub { color:var(--soft); font-size:12px; text-align:right; }
   .hud { width:100%; max-width:600px; display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:13px; min-height:20px; }
@@ -34,10 +36,21 @@
   .torch .pips.low { animation: lowPulse 1.1s ease-in-out infinite; }
   @keyframes lowPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
   .torch .hooded { color:#9fb4c8; font-size:11px; letter-spacing:.06em; border:1px solid #3a4654; border-radius:3px; padding:1px 4px; vertical-align:1px; }
-  #stage { position:relative; width:100%; max-width:600px; }
+  #play {
+    display:grid; gap:8px; width:var(--layout-w);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"hud" "stage" "msg" "pad" "help";
+    align-items:start;
+  }
+  #stage { grid-area:stage; justify-self:center; width:min(100%, var(--board-w)); }
+  .hud { grid-area:hud; margin:0; max-width:none; }
+  #msg { grid-area:msg; }
+  #pad { grid-area:pad; }
+  #help { grid-area:help; }
+  #play:not([data-view="run"]) #pad { visibility:hidden; }
   canvas { display:block; width:100%; height:auto; image-rendering: pixelated; border:1px solid var(--border); border-radius:6px; background:#050403;
            box-shadow: 0 0 60px rgba(227,173,98,.06) inset, 0 10px 40px rgba(0,0,0,.6); }
-  #msg { width:100%; max-width:600px; margin-top:8px; min-height:20px; color:var(--soft); font-size:13px; }
+  #msg { width:100%; max-width:none; min-height:2.8em; color:var(--soft); font-size:13px; }
   #msg b { color:var(--accent); font-weight:600; }
   #help { width:100%; max-width:600px; margin-top:8px; color:#a1977f; font-size:12px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
   #legend { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
@@ -49,62 +62,85 @@
   #legend .oil { width:8px; height:8px; border-radius:50%; border:2px solid var(--c); background:transparent; }
   #legend .pale { width:6px; height:12px; border-radius:50% 50% 40% 40%; }
   #legend .moth { width:12px; height:7px; border-radius:50% 50% 20% 20%; }
-  #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:12px; background:rgba(5,4,3,.74); border-radius:6px; backdrop-filter: blur(1.5px); overflow:auto; }
+  #overlay { grid-area:stage; align-self:stretch; justify-self:center; z-index:1; contain:size;
+    width:min(100%,var(--board-w)); display:grid; place-items:safe center;
+    padding:10px; background:rgba(5,4,3,.68); border-radius:6px; overflow:auto; }
   #overlay.hidden { display:none; }
-  #overlay.at-title { align-items:flex-end; background:linear-gradient(to bottom, rgba(5,4,3,.18) 0%, rgba(5,4,3,.72) 30%, rgba(5,4,3,.93) 55%, rgba(5,4,3,.95) 100%); backdrop-filter:none; padding-bottom:16px; }
+  #overlay.at-title { align-items:safe end; background:linear-gradient(transparent 10%,rgba(5,4,3,.86) 94%); }
   #overlay .panel { animation: panelIn .26s cubic-bezier(.2,.7,.3,1) both; }
   @keyframes panelIn { from { opacity:0; transform:translateY(8px) scale(.985); } to { opacity:1; transform:none; } }
-  .panel { text-align:left; padding: 22px 24px; max-width: 430px; max-height:100%; overflow:auto; background:rgba(18,14,10,0.94); border:1px solid var(--border); border-radius:8px; box-shadow:0 18px 60px rgba(0,0,0,.6); }
+  .panel { text-align:left; padding:clamp(11px,3vw,22px); width:min(100%,430px);
+    max-height:100%; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:6px; }
+  .panel details { margin:8px 0 0; border-top:1px solid var(--border); }
+  .panel summary { min-height:44px; align-content:center; color:var(--ink); cursor:pointer; }
+  .panel summary:hover { color:var(--accent); }
+  .panel summary:active { text-decoration:underline; }
+  .panel .copy-status:empty { margin:0; }
+  .panel .record { overflow-wrap:anywhere; }
   .panel h2 { margin:0 0 8px; font-size:22px; letter-spacing:.26em; color:var(--accent); text-transform:uppercase; }
   .panel p { margin:6px 0; color:var(--ink); }
   .panel .small { color:#bcb19c; font-size:12.5px; }
   .panel .lead { font-size:16px; color:var(--ink); margin-bottom:10px; }
-  .panel .hintline { margin-top:10px; }
+
   .panel .stats { margin:12px 0; color:var(--accent); font-size:13px; display:flex; flex-wrap:wrap; gap:2px 10px; }
   .panel .stats span { white-space:nowrap; }
   .panel .record { color:#a1977f; margin-top:8px; }
   .panel .record .num { color:var(--accent); font-variant-numeric:tabular-nums; }
-  .panel .btnrow { display:flex; gap:8px; justify-content:center; flex-wrap:nowrap; }
-  .panel .btnrow button { margin:16px 0 0; padding:11px 16px; font-size:13px; letter-spacing:.04em; white-space:nowrap; }
+  .panel .btnrow { display:flex; gap:6px; justify-content:flex-start; flex-wrap:wrap; margin:10px 0; }
+  .panel .btnrow button { margin:0; padding:8px 12px; font-size:13px; letter-spacing:0; }
+  .panel button:active { filter:brightness(.88); }
   .panel .btnrow button.ghost { margin-left:0; }
   .panel button { display:block; margin:18px auto 0; background:var(--accent); color:#1a140c; border:0; padding:12px 26px; min-height:46px; font:inherit; font-weight:700; font-size:15px; letter-spacing:.08em; border-radius:4px; cursor:pointer; }
   .panel button:hover { filter:brightness(1.1); }
-  .panel button.ghost { background:transparent; color:var(--soft); border:1px solid var(--border); margin-left:8px; }
+  .panel button.ghost { background:transparent; color:var(--soft); border:1px solid #856b48; margin-left:8px; }
   kbd { border:1px solid var(--border); border-bottom-width:2px; border-radius:3px; padding:0 4px; color:var(--soft); font-size:11px; }
   body.shake { animation: shake .22s linear; }
   .hearts.pop { animation: heartsPop .32s ease-out; }
   @keyframes heartsPop { 0%{transform:scale(1.18); filter:brightness(1.8) saturate(1.4)} 100%{transform:scale(1); filter:none} }
   @keyframes shake { 0%,100%{transform:translate(0)} 25%{transform:translate(-4px,2px)} 50%{transform:translate(4px,-2px)} 75%{transform:translate(-2px,-1px)} }
-  #pad { display:none; width:100%; max-width:600px; margin-top:10px; gap:8px; align-items:center; justify-content:space-between; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  #pad { display:none; width:100%; max-width:none; gap:8px; align-items:center; justify-content:space-between; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
   #pad .dpad { display:grid; grid-template-columns:repeat(3, 48px); grid-template-rows:repeat(3, 48px); gap:4px; }
   #pad .side button { min-height:48px; min-width:64px; }
   #pad button { background:rgba(30,24,18,.9); border:1px solid var(--border); color:var(--ink); font:inherit; font-size:16px; border-radius:6px; cursor:pointer; touch-action:none; }
+  #pad button:hover { border-color:var(--accent); }
   #pad button:active { background:rgba(227,173,98,.28); }
+  #pad [aria-pressed="true"] { border-color:#856b48; }
+  canvas { touch-action:pinch-zoom; }
   #pad .dpad button:nth-child(1) { grid-area:1/2; } #pad .dpad button:nth-child(2) { grid-area:2/1; }
   #pad .dpad button:nth-child(3) { grid-area:2/2; } #pad .dpad button:nth-child(4) { grid-area:2/3; } #pad .dpad button:nth-child(5) { grid-area:3/2; }
   #pad .side { display:flex; flex-direction:column; gap:8px; }
   #pad .side button { padding:10px 14px; font-size:12px; letter-spacing:.08em; }
   /* focus rings, for keyboard users */
-  button:focus-visible, #pad button:focus-visible, .panel button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  button:focus-visible, summary:focus-visible, canvas:focus-visible, #pad button:focus-visible, .panel button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   .panel button.ghost:focus-visible { outline-color:var(--ink); }
-  @media (orientation: landscape) and (max-height: 520px) {
-    /* landscape phone: map left at viewport height, controls stack beside it */
-    body { display:grid; align-items:start; column-gap:12px; row-gap:4px;
-           grid-template-columns:auto minmax(0,1fr);
-           grid-template-rows:auto auto minmax(0,1fr) auto;
-           grid-template-areas:"head head" "hud hud" "stage pad" "msg msg";
-           padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
-    header { grid-area:head; margin-bottom:2px; }
-    .hud { grid-area:hud; max-width:none; margin-bottom:4px; }
-    #stage { grid-area:stage; width:auto; max-width:none; }
-    #stage canvas { height:calc(100vh - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width:auto; max-width:none; }
-    #pad { grid-area:pad; width:auto; max-width:none; margin-top:0; display:flex; flex-direction:column; align-items:flex-start; }
-    #pad .side { flex-direction:row; }
-    #msg { grid-area:msg; width:auto; max-width:none; margin-top:0; min-height:18px; }
+  @media (pointer: coarse), (max-width:720px) {
+    body { --board-w:clamp(130px, calc((100dvh - 322px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .75), 600px); }
+    #pad { display:flex; }
+    #help { display:none; }
+    #play[data-view="title"] #stage, #play[data-view="title"] #overlay { width:100%; }
+  }
+  @media (max-width:520px) {
+    .sub { display:none; }
+    .hud { font-size:12px; }
+    body { padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+                   calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
+  }
+  @media (orientation:landscape) and (max-height:520px) {
+    body { --board-w:clamp(125px,calc((100dvh - 114px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .75),310px);
+      --layout-w:min(100%,646px);
+      padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+    header { margin-bottom:4px; }
+    .sub { display:none; }
+    #play { column-gap:12px; row-gap:4px;
+      grid-template-columns:minmax(0,var(--board-w)) minmax(0,1fr);
+      grid-template-areas:"hud hud" "stage pad" "msg msg"; }
+    #stage, #play[data-view="title"] #stage { width:100%; }
+    #overlay, #overlay.at-title { grid-area:pad; justify-self:stretch; align-items:safe start; justify-items:start;
+      width:100%; padding:0; background:none; }
+    #pad { display:flex; justify-content:flex-start; padding-left:4px; }
+    #pad .side { align-items:stretch; }
     #help { display:none; }
   }
-  @media (pointer: coarse), (max-width: 720px) { #pad { display:flex; } #help { display:none; } .panel button { min-height:48px; padding:14px 26px; font-size:16px; } .panel btnrow button { font-size:14px; } .panel .small { font-size:13px; } }
-  @media (max-width: 520px) { .sub { display:none; } .hud { font-size:12px; } body { padding:8px 8px 14px; } }
   @media (prefers-reduced-motion: reduce) {
     #overlay .panel, .hearts.pop, .torch .pips.low { animation: none; }
   }
@@ -115,6 +151,7 @@
   <h1>Lantern</h1>
   <div class="sub">one light in the dark.<br>keep it, and get out.</div>
 </header>
+<main id="play" aria-label="Dungeon">
 <div class="hud">
   <div class="left">
     <span class="hearts" id="hearts"></span>
@@ -126,21 +163,21 @@
   </div>
 </div>
 <div id="stage">
-  <canvas id="game" width="600" height="800" role="img" aria-label="Lantern dungeon map"></canvas>
-  <div id="overlay" class="hidden"></div>
+  <canvas id="game" width="600" height="800" role="img" aria-label="Lantern dungeon map" tabindex="-1"></canvas>
 </div>
+<div id="overlay" class="hidden"></div>
 <div id="msg" aria-live="polite"></div>
 <div id="pad">
   <div class="dpad">
     <button data-act="up" aria-label="up">&#9650;</button>
     <button data-act="left" aria-label="left">&#9664;</button>
-    <button data-act="wait" aria-label="wait">&#8226;</button>
+    <button data-act="wait" aria-label="Listen">&#8226;</button>
     <button data-act="right" aria-label="right">&#9654;</button>
     <button data-act="down" aria-label="down">&#9660;</button>
   </div>
   <div class="side">
-    <button data-act="hood">HOOD</button>
-    <button data-act="sound">SOUND</button>
+    <button data-act="hood" aria-pressed="false">HOOD</button>
+    <button data-act="sound" aria-pressed="true">SOUND</button>
   </div>
 </div>
 <div id="help">
@@ -155,6 +192,7 @@
     <span><i class="oil" style="--c:#e3ad62"></i>oil</span>
   </div>
 </div>
+</main>
 <script>
 'use strict';
 // ─────────────────────────────────────────────────────────────
@@ -201,7 +239,7 @@ function rng(seed) {
 // ───────────────────────── game state ─────────────────────────
 let G = null;
 let overlayState = null; // null | 'title' | 'dead' | 'win'
-let msgEl, overlayEl, heartsEl, torchEl, floorEl, turnEl, canvas, ctx;
+let msgEl, overlayEl, playEl, padEl, hoodButton, soundButton, heartsEl, torchEl, floorEl, turnEl, canvas, ctx;
 
 function cheb(a, b) { return Math.max(Math.abs(a[0]-b[0]), Math.abs(a[1]-b[1])); }
 function dist(a, b) { const dx=a[0]-b[0], dy=a[1]-b[1]; return Math.sqrt(dx*dx+dy*dy); }
@@ -563,9 +601,10 @@ function startRun(daily = false) {
   else { overlayState = null; showOverlay(); }
   sfx('title');
   startDrone();
-  flash(daily ? "Daily seed " + G.seed + ". The lantern is lit. Press . to listen."
-    : "The lantern is lit. The stairs are somewhere in the dark. Press . to listen.");
+  flash(daily ? "Daily seed " + G.seed + ". Listen for the stairs."
+    : "Find the stairs. Listen for steps in the dark.");
   renderAll();
+  canvas?.focus({ preventScroll:true });
 }
 
 function onKey(e) {
@@ -574,8 +613,13 @@ function onKey(e) {
   if (key === 'h' || key === 'H') { toggleHood(); return; }
   if (key === 'r' || key === 'R') { if (!e.repeat) newGame(freshSeed()); return; }
   const activate = key === 'Enter' || key === ' ';
-  if (activate && e.target instanceof HTMLButtonElement) return;
+  if (activate && e.target instanceof Element && e.target.closest('button, summary')) return;
   if (overlayState) {
+    if (key === 'Escape') {
+      const notes = overlayEl?.querySelector('details[open]');
+      if (notes) { notes.open = false; notes.querySelector('summary').focus({ preventScroll:true }); }
+      return;
+    }
     if (activate && !e.repeat) {
       e.preventDefault(); handleOverlayAction();
     }
@@ -1600,6 +1644,8 @@ function renderHUD() {
   }
   floorEl.textContent = "floor " + G.floor + " / 5";
   turnEl.textContent = "turn " + G.turn;
+  hoodButton?.setAttribute('aria-pressed', String(G.player.shaded));
+  soundButton?.setAttribute('aria-pressed', String(G.audioOn));
   // the canvas carries the current situation for screen readers
   if (canvas) {
     const near = G.enemies.filter(e => e.alive && Math.max(Math.abs(e.x - G.player.x), Math.abs(e.y - G.player.y)) <= 1).length;
@@ -2069,60 +2115,72 @@ function loop(ts) {
 // ───────────────────────── overlays ─────────────────────────
 function showOverlay() {
   if (!overlayEl) return;
+  playEl.dataset.view = overlayState || 'run';
+  padEl.inert = !!overlayState;
   if (!overlayState) { overlayEl.classList.add('hidden'); overlayEl.classList.remove('at-title'); overlayEl.innerHTML = ""; return; }
   overlayEl.classList.remove('hidden');
   overlayEl.classList.toggle('at-title', overlayState === 'title');
   if (overlayState === 'title') {
-    overlayEl.innerHTML = `<div class="panel">
-      <p class="lead">One light in the dark. Carry it down five floors — and pay the last door its oil.</p>
-      <p class="small">The lantern burns a little every turn. Oil keeps it alive, and its reach shrinks as the oil runs low.<br>
-      Walkers chase the light. Stalkers keep to the dark and strike when the light can't find them. Pale things freeze in the light and run when it leaves them. Moths want the flame, not you: they drink its oil, and only the hood hides it from them.</p>
-      <p class="small"><kbd>h</kbd> draws the hood: a small, cold light that burns slower and keeps the dark closer.</p>
-      <p class="small">Move with <kbd>wasd</kbd> or arrows. Walk into a creature to strike.<br>
-      <kbd>.</kbd> listens for nearby steps and stair wind. Reach the stairs to descend.</p>
-      <p class="small record"><span class="num">${dailySeed()}</span> today &nbsp;·&nbsp; best ${escapeHtml(recordLine(loadRecord().best))}</p>
-      <p class="small hintline"><kbd>Enter</kbd> begin &nbsp; <kbd>m</kbd> sound &nbsp; <kbd>r</kbd> new run</p>
+    overlayEl.innerHTML = `<section class="panel" aria-label="Start a run">
+      <p class="lead">Carry the light down five floors. Save ${SEAL_COST} oil for the last door.</p>
       <div class="btnrow">
         <button id="btnStart">Light the lantern</button>
         <button id="btnDaily" class="ghost">Daily</button>
       </div>
-    </div>`;
+      <p class="small record">Daily <span class="num">${dailySeed()}</span> · Best ${escapeHtml(recordLine(loadRecord().best))}</p>
+      <details>
+        <summary>Field notes</summary>
+        <p class="small">Use the arrows, <kbd>wasd</kbd>, the touch pad, or swipe to move. Walk into a creature to strike. Every turn burns oil; flasks keep the lantern lit.</p>
+        <p class="small">Press <kbd>.</kbd> or the pad’s center to listen for the stairs and anything you can’t see. <kbd>H</kbd> or Hood shrinks the light and saves oil.</p>
+        <p class="small">Walkers follow light. Stalkers avoid it. Pale things freeze in it. Moths drink oil from an open lantern; the hood hides the flame.</p>
+        <p class="small"><kbd>M</kbd> toggles sound. <kbd>R</kbd> prepares a new seed. Daily gives everyone the same dungeon for that date.</p>
+      </details>
+    </section>`;
     overlayEl.querySelector('#btnStart').addEventListener('click', () => startRun());
     overlayEl.querySelector('#btnDaily').addEventListener('click', () => startRun(true));
   } else if (overlayState === 'dead') {
     overlayEl.innerHTML = `<div class="panel">
       <h2>Darkness</h2>
-      <p>${escapeHtml(G.deathText || "You fall in the dark.")}</p>
-      <p class="stats"><span>floor ${G.floor}</span><span>${G.turn} turn${G.turn === 1 ? "" : "s"}</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span></p>
-      <p class="small">${G.player.lantern ? "The lantern was still lit." : "The lantern had gone out."}${G.killedBy ? " Killed by a " + (G.killedBy === "pale" ? "pale thing" : G.killedBy) + "." : ""}</p>
-      <p class="small record">${G.isBest ? "New best — first time down this far." : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
       <div class="btnrow">
         <button id="btnAgain">Try again</button>
         <button id="btnNew" class="ghost">New seed</button>
         <button id="btnShare" class="ghost">Copy result</button>
       </div>
+      <p class="small copy-status" role="status"></p>
+      <p>${escapeHtml(G.deathText || "You fall in the dark.")}</p>
+      <p class="stats"><span>floor ${G.floor}</span><span>${G.turn} turn${G.turn === 1 ? "" : "s"}</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span></p>
+      <p class="small">${G.player.lantern ? "The lantern was still lit." : "The lantern had gone out."}${G.killedBy ? " Killed by a " + (G.killedBy === "pale" ? "pale thing" : G.killedBy) + "." : ""}</p>
+      <p class="small record">${G.isBest ? "New best. First time down this far." : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
     </div>`;
-    overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
-    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame(freshSeed()); });
-    overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
+    bindResultActions();
   } else if (overlayState === 'win') {
     overlayEl.innerHTML = `<div class="panel">
       <h2>Out</h2>
-      <p>You pay the iron its price, the seal drinks, and the stair opens onto cold air.</p>
-      <p class="stats"><span>five floors</span><span>${G.turn} turns</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span><span>${G.player.hp} of 8 left</span></p>
-      <p class="small">${G.player.torches ? `${G.player.torches} measures to spare.` : "The last drop was enough."}</p>
-      <p class="small record">${G.isBest ? (G.prevBest ? "New best — " + G.turn + " turns." : "First run recorded.") : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
       <div class="btnrow">
         <button id="btnAgain">Play again</button>
         <button id="btnNew" class="ghost">New seed</button>
         <button id="btnShare" class="ghost">Copy result</button>
       </div>
+      <p class="small copy-status" role="status"></p>
+      <p>You pay the iron its price, the seal drinks, and the stair opens onto cold air.</p>
+      <p class="stats"><span>five floors</span><span>${G.turn} turns</span><span>${G.stats.kills} slain</span><span>${G.stats.oil} oil</span><span>${G.player.hp} of 8 left</span></p>
+      <p class="small">${G.player.torches ? `${G.player.torches} measures to spare.` : "The last drop was enough."}</p>
+      <p class="small record">${G.isBest ? (G.prevBest ? "New best: " + G.turn + " turns." : "First run recorded.") : "Best " + escapeHtml(recordLine(G.prevBest))}</p>
     </div>`;
-    overlayEl.querySelector('#btnAgain').addEventListener('click', () => { newGame(G.seed); });
-    overlayEl.querySelector('#btnNew').addEventListener('click', () => { newGame(freshSeed()); });
-    overlayEl.querySelector('#btnShare').addEventListener('click', (ev) => { copyText(shareLine()).then(ok => { ev.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { ev.target.textContent = "Copy result"; }, 1600); }); });
+    bindResultActions();
   }
+  if (overlayState === 'dead' || overlayState === 'win') overlayEl.querySelector('#btnAgain').focus({ preventScroll:true });
 }
+function bindResultActions() {
+  overlayEl.querySelector('#btnAgain').addEventListener('click', () => newGame(G.seed));
+  overlayEl.querySelector('#btnNew').addEventListener('click', () => newGame(freshSeed()));
+  const status = overlayEl.querySelector('.copy-status');
+  overlayEl.querySelector('#btnShare').addEventListener('click', async () => {
+    status.textContent = 'Copying result…';
+    status.textContent = await copyText(shareLine()) ? 'Result copied.' : 'Could not copy the result.';
+  });
+}
+
 function handleOverlayAction() {
   if (overlayState === 'title') startRun();
   else if (overlayState === 'dead' || overlayState === 'win') newGame(G.seed);
@@ -2135,13 +2193,16 @@ function boot() {
   ctx = canvas.getContext('2d');
   msgEl = document.getElementById('msg');
   overlayEl = document.getElementById('overlay');
+  playEl = document.getElementById('play');
+  padEl = document.getElementById('pad');
+  hoodButton = padEl.querySelector('[data-act=hood]');
+  soundButton = padEl.querySelector('[data-act=sound]');
   heartsEl = document.getElementById('hearts');
   torchEl = document.getElementById('torch');
   floorEl = document.getElementById('floor');
   turnEl = document.getElementById('turn');
   window.addEventListener('keydown', onKey);
-  const pad = document.getElementById('pad');
-  if (pad) pad.addEventListener('click', (ev) => {
+  padEl.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b || overlayState || G.over) return;
     const act = b.dataset.act;
@@ -2156,6 +2217,7 @@ function boot() {
   // swipe on the map, for phones
   let touchStart = null;
   canvas.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; touchStart = { x: ev.clientX, y: ev.clientY }; });
+  canvas.addEventListener('pointercancel', () => { touchStart = null; });
   canvas.addEventListener('pointerup', (ev) => {
     if (!touchStart || overlayState || G.over) { touchStart = null; return; }
     const dx = ev.clientX - touchStart.x, dy = ev.clientY - touchStart.y; touchStart = null;

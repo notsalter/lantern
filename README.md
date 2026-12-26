@@ -5,11 +5,11 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](index.html)
 [![Single file](https://img.shields.io/badge/source-1%20file-000000.svg)](index.html)
-[![Playwright tests](https://img.shields.io/badge/tests-18%20scripts-45ba6e.svg)](docs/TESTING.md)
+[![Playwright tests](https://img.shields.io/badge/tests-19%20scripts-45ba6e.svg)](docs/TESTING.md)
 
 **[Documentation](docs/README.md)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Balance record](docs/BALANCE.md)
 
-![The Lantern title screen: a lit room above the card, the dark everywhere else](docs/assets/title.png)
+![Lantern title screen with the two ways to start below the lit room](docs/assets/title.png)
 
 ## What it does
 
@@ -53,7 +53,7 @@ On a phone the same game shows a D-pad, HOOD and SOUND buttons; swipe the map to
 
 The [Playwright suite](docs/TESTING.md) plays the real game over `file://`, including a complete keyboard run that asserts victory and the final oil readout. See [test evidence](docs/TEST_EVIDENCE.md) for the test and [balance](docs/BALANCE.md) for the measured bot results.
 
-On phones, use the D-pad or swipe the map. The landscape play view puts the controls beside the map; the title instructions can scroll. See [the portrait screenshot](docs/assets/mobile.png).
+On phones, use the D-pad or swipe the map. Start and Daily stay above the fold, with optional Field notes below. Landscape puts the opening card or touch controls beside the map. See [the landscape opening](docs/assets/landscape-title.png) and [portrait play](docs/assets/mobile.png).
 
 ## Documentation
 

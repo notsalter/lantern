@@ -11,7 +11,7 @@ const ok=[], bad=[]; const check=(n,c,x)=>{(c?ok:bad).push(n+(x!==undefined?' '+
 const fresh = await p.evaluate(() => ({ rec: localStorage.getItem('lantern.v1'), daily: dailySeed(), daily2: dailySeed(), title: document.querySelector('.panel .record') ? document.querySelector('.panel .record').textContent : '' }));
 check('fresh: nothing stored yet', fresh.rec === null, fresh.rec === null ? 'null' : fresh.rec);
 check('daily seed is stable within a day', fresh.daily === fresh.daily2 && Number.isInteger(fresh.daily), fresh.daily);
-check('title shows the daily seed and "no run yet"', /today/.test(fresh.title) && /no run yet/.test(fresh.title), fresh.title.trim());
+check('title shows the daily seed and "no run yet"', fresh.title.includes(`Daily ${fresh.daily}`) && /no run yet/.test(fresh.title), fresh.title.trim());
 
 // take a real CSS-selector click on begin, then trigger a death by draining hp
 await p.locator('#btnStart').click();

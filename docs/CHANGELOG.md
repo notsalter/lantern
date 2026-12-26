@@ -1,5 +1,11 @@
 # Changelog
 
+## First light
+
+- Start and Daily are visible without scrolling. Optional Field notes hold the longer guide.
+- The map fits the visible height and keeps the message strip and touch controls in reach. Short landscape screens put the opening and result cards beside the map.
+- Keyboard focus moves into the game on start and to Retry on a result. Hood and Sound announce their state; Copy result keeps its label and gives persistent feedback.
+
 ## The Cistern
 
 - Floor three has shallow water, dry passages, reflections and ripples. Walking through water costs the same as walking over stone.

@@ -53,7 +53,7 @@ Remaining oil at the win is shown on the win screen; the run's stats (turns, kil
 
 ## Replay a seed
 
-**Light the lantern** on a fresh load starts a new seed; the room behind the title is only scenery. **Daily** uses the date’s seed. **Try again** and **Play again** replay the same seed; **New seed** and `R` prepare a fresh one. The sound setting stays as you left it while the page is open.
+**Light the lantern** on a fresh load starts a new seed. **Field notes** explains the controls and creatures without starting a run; the room behind the title is only scenery. **Daily** uses the date’s seed. **Try again** and **Play again** replay the same seed; **New seed** and `R` prepare a fresh one. The sound setting stays as you left it while the page is open.
 
 ## The record
 

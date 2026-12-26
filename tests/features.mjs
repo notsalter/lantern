@@ -67,7 +67,7 @@ await p.evaluate(()=>{
     G.player.hp=1; G.player.torches=48; G.enemies=[{type:K.WALKER,x:nx,y:ny,hp:1,alive:true,cd:5}]; playerWait(); break; }
 });
 await p.waitForTimeout(650);
-const death = await p.evaluate(()=>({over:G.over, overlay:overlayState, killedBy:G.killedBy, text:document.querySelector('#overlay').innerText.replace(/\n+/g,' | ').slice(0,140)}));
+const death = await p.evaluate(()=>({over:G.over, overlay:overlayState, killedBy:G.killedBy, text:document.querySelector('#overlay').innerText.replace(/\n+/g,' | ')}));
 check('death screen says what killed you', death && death.over && /Killed by a walker/.test(death.text), death && death.text);
 
 console.log('PASS', ok.length); ok.forEach(o=>console.log('  +', o));
