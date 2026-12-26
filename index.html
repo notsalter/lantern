@@ -1009,8 +1009,8 @@ function descend() {
   let sub = "The stairs are somewhere in the dark.";
   if (G.floor === CISTERN) sub = "Water carries footsteps. Listen for movement. Light holds the pale things still.";
   else if (G.floor === 4) sub = "Deeper. Moths are here — they drink the lantern, and the hood hides it.";
-  else if (G.floor === 5) sub = "The last floor. The stair is sealed — it drinks " + SEAL_COST + " oil to open.";
-  const title = G.floor === CISTERN ? 'The Cistern' : 'Floor ' + G.floor;
+  else if (G.floor === 5) sub = "Iron underfoot. The last door drinks " + SEAL_COST + " oil.";
+  const title = G.floor === CISTERN ? 'The Cistern' : G.floor === FLOORS ? 'The Iron Deep' : 'Floor ' + G.floor;
   G.card = { t: 1, title, sub: G.floor === CISTERN ? 'Still water carries a footstep.' : sub };
   flash(`You descend. ${title}. ${sub}`);
   if (typeof AC !== 'undefined' && AC) { startDrone(); }
@@ -1036,7 +1036,9 @@ function win() {
   overlayState = 'win';
   flash('The iron seal opens.');
   renderAll();
-  showOverlay();
+  if (deathTimer) clearTimeout(deathTimer);
+  if (REDUCED) { showOverlay(); return; }
+  deathTimer = setTimeout(() => { deathTimer = null; if (overlayState === 'win' && G.won) showOverlay(); }, 640);
 }
 
 // ───────────────────────── the record ─────────────────────────
@@ -1284,6 +1286,24 @@ function hash2(x, y, s) {
 
 function cellPx(x) { return x * CELL + CELL / 2; }
 
+function paintIronTile(s, x, y) {
+  const px = x * CELL, py = y * CELL;
+  const v = hash2(x, y, 19);
+  const c = 58 + v * 12;
+  s.fillStyle = `rgb(${c|0},${(c * 0.96)|0},${(c * 1.02)|0})`;
+  s.fillRect(px, py, CELL, CELL);
+  s.strokeStyle = 'rgba(12,14,16,0.62)';
+  s.lineWidth = 1.4;
+  s.beginPath();
+  for (let i = 7; i < CELL; i += 8) {
+    s.moveTo(px + i, py + 3); s.lineTo(px + i, py + CELL - 3);
+  }
+  s.moveTo(px + 3, py + 20); s.lineTo(px + CELL - 3, py + 20);
+  s.stroke();
+  s.fillStyle = 'rgba(227,173,98,0.10)';
+  s.fillRect(px + 5, py + 6, 7, 2);
+}
+
 function paintWaterTile(s, x, y) {
   const px = x * CELL, py = y * CELL;
   const v = Math.floor(hash2(x, y, 27) * 9);
@@ -1396,6 +1416,8 @@ function buildScene() {
       waterPath ||= new Path2D();
       waterPath.rect(px, py, CELL, CELL);
       paintWaterTile(s, x, y);
+    } else if (G.floor === FLOORS) {
+      paintIronTile(s, x, y);
     } else {
       const v = hash2(x, y, 7);
       const c = 118 + v * 16;
@@ -1429,7 +1451,7 @@ function buildScene() {
       s.strokeStyle = 'rgba(0,0,0,0.55)'; s.lineWidth = 1.6;
       s.beginPath(); s.arc(cx, cy, CELL * 0.40 - 3.2, Math.PI * 0.05, Math.PI * 0.95); s.stroke();
       // inner plate
-      s.fillStyle = '#2b2620';
+      s.fillStyle = '#1c1814';
       s.beginPath(); s.arc(cx, cy, CELL * 0.30, 0, Math.PI * 2); s.fill();
       s.fillStyle = 'rgba(255,226,180,0.10)';
       s.beginPath(); s.arc(cx, cy - 2, CELL * 0.28, Math.PI * 1.1, Math.PI * 1.9); s.fill();
@@ -1779,6 +1801,27 @@ function draw() {
     g.addColorStop(1, 'rgba(227,173,98,0)');
     ctx.fillStyle = g; ctx.fillRect(epx - CELL * 9, epy - CELL * 9, CELL * 18, CELL * 18);
     ctx.restore();
+    if (!REDUCED && k < 0.85) {
+      ctx.save();
+      ctx.translate(epx, epy);
+      ctx.beginPath();
+      ctx.arc(0, 0, CELL * 0.36, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = '#9a9186';
+      ctx.save();
+      ctx.translate(-k * 22, 0);
+      ctx.beginPath();
+      ctx.arc(0, 0, CELL * 0.30, Math.PI / 2, Math.PI * 1.5);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(k * 22, 0);
+      ctx.beginPath();
+      ctx.arc(0, 0, CELL * 0.30, -Math.PI / 2, Math.PI / 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    }
   }
 
   // 4. oil flasks

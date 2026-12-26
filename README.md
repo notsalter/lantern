@@ -5,7 +5,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](index.html)
 [![Single file](https://img.shields.io/badge/source-1%20file-000000.svg)](index.html)
-[![Playwright tests](https://img.shields.io/badge/tests-19%20scripts-45ba6e.svg)](docs/TESTING.md)
+[![Playwright tests](https://img.shields.io/badge/tests-20%20scripts-45ba6e.svg)](docs/TESTING.md)
 
 **[Documentation](docs/README.md)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Balance record](docs/BALANCE.md)
 

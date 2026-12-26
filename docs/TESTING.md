@@ -1,6 +1,6 @@
 # Testing
 
-Nineteen Playwright scripts drive the real file over `file://`. No mocks: the tests press keys, tap buttons and read `G` back through the page.
+Twenty Playwright scripts drive the real file over `file://`. No mocks: the tests press keys, tap buttons and read `G` back through the page.
 
 ## Setup
 
@@ -33,6 +33,7 @@ npm run balance            # 200-seed sweep -> balance_200.json
 | `features.mjs` | 10: hood costs a turn and shrinks the radius, burn rates, pale freeze/dark movement, spawn counts, killer on the death screen |
 | `moth.mjs` | 5: the moth drinks oil without hurting hp, hood hides the lantern, an open lantern is found, spawns f4=1 / f5=2, one-hit kill names the right creature |
 | `seal.mjs` | 5: under 20 refuses and says the price, exactly 20 pays and wins, 60 → 40, dry is refused, floors 1–4 stay free |
+| `iron.mjs` | floor five paints colder grating, the hatch stays darker, payment wins immediately, and the card waits unless motion is reduced |
 | `record.mjs` | 12: fresh storage, stable daily seed, death recorded, reload persists, betterRun order, share line copies, missing/hostile storage degrades silently |
 | `audio.mjs` | 6: no AudioContext before the first gesture, all 20 cues render non-zero offline, drone pitch drops with depth, mute is a true no-op, 5 step timbres, 4 proximity cues |
 | `a11y.mjs` | 21: 390×844 and 844×390 layouts, 48 px targets, pad tap advances a turn, Enter and Space activate Sound, tab order + focus outline, aria-live, canvas label, reduced motion |
