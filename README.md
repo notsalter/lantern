@@ -1,82 +1,48 @@
 # Lantern
 
-**One light in the dark.** A turn-based roguelike in a single HTML file: one lantern, one grid, five floors, and things that move when you can't see them.
+**One light in the dark.** A turn-based roguelike in a single HTML file. Carry the lantern down five floors and pay the last door before the oil runs out.
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](index.html)
 [![Single file](https://img.shields.io/badge/source-1%20file-000000.svg)](index.html)
-[![Playwright tests](https://img.shields.io/badge/tests-20%20scripts-45ba6e.svg)](docs/TESTING.md)
+[![Playwright tests](https://img.shields.io/badge/tests-Playwright-45ba6e.svg)](docs/TESTING.md)
 
-**[Documentation](docs/README.md)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Balance record](docs/BALANCE.md)
+**[Play](index.html)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Documentation](docs/README.md)
 
 ![Lantern title screen with the two ways to start below the lit room](docs/assets/title.png)
 
-## What it does
+## Play
 
-- **Carry one lantern down five floors.** Every turn burns a measure of oil, and the light's reach shrinks as the oil runs low. When it runs out, the dark closes in and takes a wound every other turn.
-- **Learn three creatures, one per floor.** A walker hunts the light; a stalker keeps to the dark and strikes when the light can't find it; a pale thing is stone in the light and takes two strides a round in the dark. On floor four you meet the **moth**, which wants the flame and not you.
-- **Draw the hood.** A small, cold light that burns slower and lets the dark come closer, and the only thing that hides the lantern from a moth. Knowing when to hood is a timing decision, not a free saving.
-- **Pay the last door.** Floor five's stair is sealed in iron; it drinks 20 measures of oil to open. Reach it full and you walk out. Reach it dry and you have one flask left to decide about.
-- **Listen.** `.` spends a turn to hear the stairs and nearby creatures hidden from the lantern. On floor three, shallow water carries their footsteps farther. [See the Cistern](docs/assets/cistern.png).
-- **Read the record.** Best run and the last ten runs live in `localStorage` under `lantern.v1`; the daily seed is derived from today's date; win and death screens copy a one-line result.
-
-## How it works
-
-```
-index.html
-  ├─ light: DDA shadowcasting polygon + radial falloff mask
-  │        (walls and pillars throw hard shadows; seen tiles stay as cold slate)
-  ├─ model: 15×20 grid, 5 floors, seeded RNG, pure G state, newGame(seed)
-  ├─ draw:  2D canvas, tweened sprites, particles, offscreen scene + mask canvases
-  ├─ sound: procedural WebAudio only (no files); floor drone, footsteps, cues
-  └─ UI:    HTML HUD + overlays; title / floor card / win / death
-```
-
-The whole game is that one file. It opens over `file://` with no server and no network.
-
-## Run it
-
-Open [`index.html`](index.html) in a browser. That's it.
+Open [`index.html`](index.html). No install, no server, no network.
 
 | Key | Does |
 | --- | --- |
-| `wasd` / arrows | move one cell, one turn |
-| `.` or space | wait a turn, listen for the stairs or hidden creatures |
-| `h` | draw / raise the hood |
-| `r` | new run |
-| `m` | sound on / off |
-| `Enter` | begin, or confirm the focused button |
+| arrows, `wasd` | move one cell |
+| `.` | listen for the stairs and hidden footsteps |
+| `h` | draw or raise the hood |
+| `m` | sound |
+| `r` | a new seed |
 
-On a phone the same game shows a D-pad, HOOD and SOUND buttons; swipe the map to move.
+On a touch screen, use the pad or swipe the map. Start and Daily stay on the first screen. Field notes hold the longer guide.
 
-## Verified
+![Floor five, iron grating and the sealed hatch](docs/assets/sealed-door.png)
 
-The [Playwright suite](docs/TESTING.md) plays the real game over `file://`, including a complete keyboard run that asserts victory and the final oil readout. See [test evidence](docs/TEST_EVIDENCE.md) for the test and [balance](docs/BALANCE.md) for the measured bot results.
+## What you are carrying
 
-On phones, use the D-pad or swipe the map. Start and Daily stay above the fold, with optional Field notes below. Landscape puts the opening card or touch controls beside the map. See [the landscape opening](docs/assets/landscape-title.png) and [portrait play](docs/assets/mobile.png).
+One lantern. Every turn burns oil, and the light shrinks as the oil falls. Walkers hunt the light, stalkers keep to the dark, pale things freeze in it, and moths drink from an open flame. The hood hides the flame and burns slower. Floor three is shallow water. Floor five is iron, and the last door wants twenty measures.
+
+The rules are in [How to play](docs/GAMEPLAY.md).
 
 ## Documentation
 
-| Document | Answers |
+| | |
 | --- | --- |
-| [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | the rules, the four creatures, the hood, the seal — in one place |
-| [docs/DESIGN.md](docs/DESIGN.md) | light engine, palette, motion, sound, accessibility intent |
-| [docs/BALANCE.md](docs/BALANCE.md) | constants, the three bots, the sweeps and the plateau |
-| [docs/TESTING.md](docs/TESTING.md) | how to run the suite, what each script proves |
-| [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md) | the recorded numbers from the last full run |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | what got added, in order, and what was rejected |
-| [docs/assets/](docs/assets/) | game screenshots |
-
-## Limits
-
-- The balance figures come from bots with map information, not from human playtests.
-- Sound has test coverage in Chromium, not a listening study across browsers. The record uses local storage, and there is no mid-run save, gamepad support or translation.
-- One file, so no modules, no build, no assets. Editing means editing `index.html` and re-running the suite.
-
-## Security status
-
-No secrets: no keys, no network, no storage beyond `lantern.v1` in `localStorage`, all wrapped in try/catch. The 2026-11 GitHub account incident that touched other repositories is recorded in [SECURITY.md](SECURITY.md); this repository has no tokens, workflows with secrets or deployment targets. Please report issues as described there.
+| [How to play](docs/GAMEPLAY.md) | rules, creatures, the hood, the last door |
+| [Design](docs/DESIGN.md) | light, palette, sound, the floors that look different |
+| [Testing](docs/TESTING.md) | how to run the suite |
+| [Balance](docs/BALANCE.md) | the numbers the bots measured |
+| [Security](SECURITY.md) | what the file does not do |
 
 ## License
 
-[MIT](LICENSE) — built by [Alfani Fathurrahman](https://github.com/notsalter).
+[MIT](LICENSE) — [Alfani Fathurrahman](https://github.com/notsalter).

@@ -54,12 +54,4 @@ The parchment and amber keep interface text legible against dark surfaces. Exist
 - Message strip is `aria-live="polite"`; health and lantern carry `role="img"` with labels; the canvas `aria-label` is rewritten every render with floor, turn, health, oil, stair proximity and adjacent creatures.
 - Focus-visible outlines on every button; the overlay exposes its buttons to Tab.
 - 44–48 px touch targets under a coarse pointer; landscape phone gets its own grid layout; safe-area insets on the page.
-- The game is playable keyboard-only, which is how the `final` test wins it.
-
-## What was rejected (and why)
-
-- A pixel-marching raycast (0.45 px steps) for the light: 4.16 ms/frame against a 2 ms budget — DDA is exact and ~4× faster.
-- Drawing the sealed door as an overlay ring and number: read as a floating UI badge; it is now a riveted hatch drawn into the floor itself.
-- A damage-dealing moth: it duplicated the walker's question. Attacking the lantern instead makes the hood a real choice.
-- Stereo panning by creature direction: the cues are sparse and short; panning read as noise. Mono, distinct by pitch and timbre.
-- Redrawing the title art: the title uses a fixed seed of the real game, with the card anchored low over a gradient. It looks like the game because it is the game.
+- The game is playable from the keyboard. The suite includes a full keyboard win.

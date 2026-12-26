@@ -1,6 +1,31 @@
+# Dependencies
 node_modules/
+
+# Environment and secrets
+.env
+.env.*
+*.local
+
+# Logs and OS noise
 *.log
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local notes, captures and test output
 qa/
+shots/
 *.png
 !docs/assets/*.png
+playwright-report/
 test-results/
+coverage/
+*.json
+!tests/package.json
+!tests/package-lock.json
