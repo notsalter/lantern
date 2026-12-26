@@ -5,17 +5,18 @@ const { check: test, report } = check();
 try {
   await page.keyboard.press('Enter');
   await page.evaluate(() => {
-    window.cisternFixture = ({ wet = false, wall = false, hazard = false, low = false, threat = true, visible = false, near = false, frozen = false } = {}) => {
+    window.cisternFixture = ({ wet = false, wall = false, hazard = false, low = false, threat = true, visible = false, near = false, frozen = false, late = false, dyingLight = false } = {}) => {
       newGame(11, null);
       G.floor = wet ? 3 : 2;
       G.map = Array.from({ length: H }, () => Array(W).fill('#'));
       for (const [x, y] of [[5,4],[5,5],[6,5],[7,5],[8,5],[8,6],[8,7],[8,8]]) G.map[y][x] = '.';
       if (wall) G.map[7][8] = '#';
       G.exit = { x: 5, y: 4 };
-      Object.assign(G.player, { x:5, y:5, ox:5, oy:5, ot:null, shaded:false, torches:low ? 17 : 40 });
+      Object.assign(G.player, { x:5, y:5, ox:5, oy:5, ot:null, shaded:false, torches:dyingLight ? 1 : low ? 17 : 40 });
       G.water = new Uint8Array(W * H);
       if (wet) for (const y of [5,6,7,8]) G.water[y * W + 8] = 1;
       G.enemies = threat ? [{ type: frozen ? K.PALE : K.WALKER, x:visible ? 7 : hazard ? 6 : 8, y:visible || hazard ? 5 : near ? 7 : 8, alive:true, frozen, cd:0 }] : [];
+      if (late) G.enemies.push({type:K.STALKER, x:8, y:6, alive:true});
       G.audioOn = false;
       AC = null;
       renderAll();
@@ -39,10 +40,12 @@ try {
   test('a disconnected chamber is not audible', !/Water|footstep/.test(closed.text), closed);
   const visible = await listen({visible:true});
   test('listening does not mark a visible enemy', !/Water|footstep/.test(visible.text), visible);
-  const hurt = await listen({wet:true,hazard:true});
-  test('damage takes priority over listening feedback', hurt.hp === 7 && /lands a blow/.test(hurt.text), hurt);
-  const low = await listen({wet:true,low:true});
-  test('low oil takes priority over listening feedback', low.oil === 16 && /burning low/.test(low.text), low);
+  const hurt = await listen({wet:true,hazard:true,late:true});
+  test('damage takes priority over a later enemy cue', hurt.hp === 7 && /lands a blow/.test(hurt.text), hurt);
+  const low = await listen({wet:true,low:true,late:true});
+  test('low oil takes priority over a later enemy cue', low.oil === 16 && /burning low/.test(low.text), low);
+  const gutter = await listen({dyingLight:true,late:true});
+  test('a lantern outage takes priority over a later enemy cue', gutter.oil === 0 && /gutters out/.test(gutter.text), gutter);
   await page.evaluate(() => window.cisternFixture({wet:true,threat:false}));
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
@@ -69,6 +72,7 @@ try {
   const obscured = await page.evaluate(() => {
     window.cisternFixture({wet:true,threat:false});
     G.map[5][7] = '#'; G.water[5 * W + 6] = 1;
+    G.seen[5 * W + 8] = 1;
     G.fade = 0;
     buildScene();
     const clock = performance.now;
@@ -82,7 +86,7 @@ try {
       return { litWake: clear !== grab(6), hiddenWake: shadow !== grab(8) };
     } finally { performance.now = clock; }
   });
-  test('light reveals a wake on this side of a wall, never behind it', obscured.litWake && !obscured.hiddenWake, obscured);
+  test('light reveals a wake on this side of a wall, never in remembered shadow', obscured.litWake && !obscured.hiddenWake, obscured);
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.reload();
   const reduced = await page.evaluate(() => {

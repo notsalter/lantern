@@ -731,6 +731,7 @@ function toggleHood() {
 
 // ───────────────────────── turn / enemies ─────────────────────────
 function endTurn() {
+  G.turnNotice = 0;
   G.turn++;
   // the lantern burns a measure of oil every turn, and a little extra while it is unhooded
   const p = G.player;
@@ -748,9 +749,9 @@ function endTurn() {
     sfx('gutter');
     G.shake = 1;
     G.hurt = 0.5;
-    flash("The lantern gutters out. The dark closes in.");
+    flash("The lantern gutters out. The dark closes in.", NOTICE.DANGER);
   }
-  if (p.torches === 16 && !p.warnedLow) { p.warnedLow = true; flash("The lantern is burning low. Find oil."); }
+  if (p.torches === 16 && !p.warnedLow) { p.warnedLow = true; flash("The lantern is burning low. Find oil.", NOTICE.LOW_OIL); }
   if (p.torches <= 8 && p.torches > 0 && G.turn - (G.heartbeatAt || -99) > 6) {
     G.heartbeatAt = G.turn;
     sfx('heartbeat');
@@ -764,9 +765,10 @@ function endTurn() {
     if (G.turn % 2 === 0) {
       G.player.hp -= 1;
       if (G.player.hp <= 0) { die("The lantern gutters out. The dark closes in."); }
-      else flash("The lantern is out. The dark is closing in — find oil.");
+      else flash("The lantern is out. The dark is closing in — find oil.", NOTICE.DANGER);
     }
   }
+  G.turnNotice = null;
   updateExploration();
   renderAll();
 }
@@ -867,9 +869,9 @@ function moveEnemies() {
           e.sated = 3;
           e.lunge = { dx: p.x - e.x, dy: p.y - e.y, t: performance.now() };
           sfx('moth');
-          flash("The moth drinks from the lantern. -" + sip + " oil.");
+          flash("The moth drinks from the lantern. -" + sip + " oil.", NOTICE.DANGER);
           G.fx.push({ type: 'text', x: p.x, y: p.y, text: '-' + sip, color: '#cfe0f2', t: 1 });
-          if (p.torches <= 0) flash("The lantern gutters out. The dark closes in.");
+          if (p.torches <= 0) flash("The lantern gutters out. The dark closes in.", NOTICE.DANGER);
           continue;
         }
         stepToward(e, p);
@@ -933,7 +935,7 @@ function attackPlayer(e) {
   G.killedBy = e.type;
   e.lunge = { dx: G.player.x - e.x, dy: G.player.y - e.y, t: performance.now() };
   sfx('hurt');
-  flash("A " + ENEMY_NAMES[e.type] + " lands a blow.");
+  flash("A " + ENEMY_NAMES[e.type] + " lands a blow.", NOTICE.DANGER);
   G.fx.push({ type: 'burst', x: G.player.x, y: G.player.y, t: 1, color: '#c4553f' });
   G.fx.push({ type: 'text', x: G.player.x, y: G.player.y, text: '-' + dmg, color: '#ff8a6a', t: 1 });
   if (G.player.hp <= 0) die(e.type === K.PALE ? "The pale thing closes its hands around the light." : "The dark takes you.");
@@ -1051,7 +1053,12 @@ function copyFallback(text) {
 // ───────────────────────── messages ─────────────────────────
 let msgTimer = null;
 let deathTimer = null;
-function flash(text) {
+const NOTICE = { LOW_OIL: 1, DANGER: 2 };
+function flash(text, priority = 0) {
+  if (G.turnNotice != null) {
+    if (priority < G.turnNotice) return;
+    G.turnNotice = priority;
+  }
   G.message = text;
   if (msgEl) msgEl.innerHTML = text.replace(/\b(walker|stalker|moth|pale|oil|lantern|dark|exit|floor)\b/gi, "<b>$1</b>");
   if (msgTimer) clearTimeout(msgTimer);
@@ -1211,7 +1218,7 @@ function sfx(kind) {
 
 // ───────────────────────── rendering ─────────────────────────
 let sceneCanvas = null, sceneCtx = null, maskCanvas = null, maskCtx = null, maskImg = null;
-let waterPath = null;
+let waterPath = null, liveLightPath = null;
 
 function hash2(x, y, s) {
   let h = (x * 374761393 + y * 668265263 + s * 362437) | 0;
@@ -1251,9 +1258,10 @@ function paintWaterTile(s, x, y) {
 }
 
 function paintWaterSurface(px, py, now) {
-  if (!waterPath) return;
+  if (!waterPath || !liveLightPath) return;
   ctx.save();
   ctx.clip(waterPath);
+  ctx.clip(liveLightPath);
   const p = G.player, time = REDUCED ? 0 : now;
   if (p.lantern) {
     const warm = warmth();
@@ -1537,14 +1545,14 @@ function computeLightField(px0, py0) {
   // lit region: clip to the polygon, then radial falloff gradient
   const w = warmth();
   const lr = Math.round(132 + 123 * w), lg = Math.round(158 + 78 * w), lb = Math.round(205 - 9 * w);
-  m.save();
-  m.beginPath();
+  liveLightPath = new Path2D();
   if (pts.length) {
-    m.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) m.lineTo(pts[i][0], pts[i][1]);
-    m.closePath();
+    liveLightPath.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) liveLightPath.lineTo(pts[i][0], pts[i][1]);
+    liveLightPath.closePath();
   }
-  m.clip();
+  m.save();
+  m.clip(liveLightPath);
   m.globalCompositeOperation = 'lighter';
   const grad = m.createRadialGradient(px, py, 4, px, py, rpx * 1.02);
   // full flame keeps its warm centre; ratios come from lr/lg/lb so the tint follows warmth

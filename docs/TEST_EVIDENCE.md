@@ -9,9 +9,9 @@ Run `cd tests && npm ci && npm test` on the current checkout with Playwright Chr
 | Sealed hatch | Closed hatch spends a turn and leaves the player outside; exact payment wins |
 | Keyboard replay | Seed 10 reaches the win screen on turn 85 with 4 health and 1 oil; the HUD also reads 1 oil |
 | Random-input fuzzers | Both passed, 2,000 inputs per script |
-| Cistern | 16 browser checks; seed 10 Cistern measured a 16.7 ms median frame interval in local Chromium |
-| Light recompute | 0.38 ms on one local run of the light-field probe; not a device benchmark |
-| Delivery | 103,019-byte `index.html`, no runtime dependencies |
+| Cistern | 17 browser checks; seed 10 Cistern measured a 16.7 ms median frame interval in local Chromium |
+| Light recompute | 0.52 ms on one local run of the light-field probe; not a device benchmark |
+| Delivery | 103,444-byte `index.html`, no runtime dependencies |
 
 The [current balance baseline](BALANCE.md) covers 200 seeds per bot. Every bot action passes the four-way move guard and the sweep checks for enemy/player overlap.
 

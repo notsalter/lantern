@@ -22,11 +22,11 @@ npm run balance           # 200-seed sweep -> balance_200.json
 | `seal.mjs` | 5: refuses under 20, says the price, pays exactly 20, 60 → 40, floors 1–4 free |
 | `record.mjs` | 12: storage, daily seed, betterRun order, share copy, hostile storage |
 | `audio.mjs` | 6: no AudioContext before a gesture, 20 cues render offline, drone depth, mute no-op, timbres |
-| `a11y.mjs` | 19: two phone layouts, targets, tab order, focus, aria, reduced motion |
+| `a11y.mjs` | 21: two phone layouts, targets, tab order, focus, aria, reduced motion |
 | `fuzz.mjs`, `fuzz1.mjs` | 2 × 2,000 random inputs, invariant checks, leak bound, restart resets |
 | `balance.mjs` | the 200-seed three-bot sweep (override tunables with a JSON argument) |
 | `keys.mjs`, `listen.mjs`, `anim2.mjs`, `final.mjs`, `baseline.mjs` | keys/wait/hood/reset, listen text, tween start, a keyboard win, frame timing |
-| `cistern.mjs` | 16 checks: sound paths, water layout and movement, matched input, wake visibility and reduced motion |
+| `cistern.mjs` | 17 checks: sound paths, water layout and movement, matched input, wake visibility and reduced motion |
 | `finalshots.mjs` | writes the nine screenshots in `docs/assets/` |
 | `hoodprobe.mjs`, `hoodprobe2.mjs` | hood-value sweeps (see docs/BALANCE.md) |
 
