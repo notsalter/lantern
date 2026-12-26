@@ -33,6 +33,10 @@ Creatures differ by **silhouette** as well as colour: walker is low and wide wit
 
 Procedural WebAudio only. `ensureAudio()` opens an `AudioContext` on the first gesture; **mute never opens one at all**. Per floor: a low drone (48 Hz at the top down to 36 Hz at the bottom, a fifth added from the midpoint, slow detune LFOs), five footstep timbres. Per creature: a proximity cue distinct by type that only sounds when the creature crosses into a closer band. Heartbeat deepens as oil falls. A low `seal` for the last door. All 17 cues render non-zero through `OfflineAudioContext`.
 
+## Discovery and motion
+
+Turn resolution records explored cells using the lantern’s grid position and unflickered reach. The renderer uses the same ray and falloff from the interpolated position so shadows move smoothly without a frame revealing extra cells permanently. Corner rays extend past each visible edge so the hard shadow comes from walls, not from an arbitrary ray length.
+
 ## Accessibility
 
 - Message strip is `aria-live="polite"`; health and lantern carry `role="img"` with labels; the canvas `aria-label` is rewritten every render with floor, turn, health, oil, stair proximity and adjacent creatures.

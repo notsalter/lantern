@@ -30,6 +30,12 @@ async function probe(page, label) {
   check('portrait: start button >= 44px tall', r.startBtn.h >= 44, r.startBtn);
   // play a move with the pad touching it
   await p.locator('#btnStart').tap();
+  const sound = p.locator('#pad [data-act="sound"]');
+  await sound.focus();
+  await p.keyboard.press('Enter');
+  check('portrait: Enter on Sound mutes without advancing a turn', await p.evaluate(() => !G.audioOn && G.turn === 0));
+  await p.keyboard.press('Space');
+  check('portrait: Space on Sound unmutes without becoming a wait', await p.evaluate(() => G.audioOn && G.turn === 0));
   await p.waitForTimeout(200);
   const before = await p.evaluate(() => [G.player.x, G.player.y, G.turn]);
   await p.locator('#pad .dpad button[data-act="wait"]').tap();

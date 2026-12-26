@@ -5,7 +5,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](index.html)
 [![Single file](https://img.shields.io/badge/source-1%20file-000000.svg)](index.html)
-[![Playwright tests](https://img.shields.io/badge/tests-16%20scripts-45ba6e.svg)](docs/TESTING.md)
+[![Playwright tests](https://img.shields.io/badge/tests-17%20scripts-45ba6e.svg)](docs/TESTING.md)
 
 **[Documentation](docs/README.md)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Balance record](docs/BALANCE.md)
 
@@ -51,23 +51,9 @@ On a phone the same game shows a D-pad, HOOD and SOUND buttons; swipe the map to
 
 ## Verified
 
-Everything here was run, not asserted. The QA suite is 16 Playwright scripts against `file://` — see [docs/TESTING.md](docs/TESTING.md) for the command list and [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md) for the measured output.
+The [Playwright suite](docs/TESTING.md) plays the real game over `file://`, including a complete keyboard run that asserts victory and the final oil readout. See [test evidence](docs/TEST_EVIDENCE.md) for the test and [balance](docs/BALANCE.md) for the measured bot results.
 
-| check | result |
-| --- | --- |
-| rule checks (`verify`, `features`, `seal`, `moth`) | 14 + 10 + 5 + 5, 0 failures |
-| record / audio / accessibility | 12 + 6 + 19 checks, 0 failures |
-| keyboard-only run, seed 10 | wins at turn 81 |
-| random input fuzz, 2 × 2,000 inputs | 0 exceptions, 0 invariant breaks |
-| 500-turn leak bound, restart resets | bounded; all visual caches reset |
-| frame budget | light recompute **0.8–1.1 ms**, rAF median **16.7 ms** |
-| size | **97.4 KB**, no dependencies |
-
-Limits, in the same breath: the balance numbers are bot numbers, not human numbers, and the bots don't feel the hood. Sound was verified against an offline render and the live graph, not by ear in every browser. The record is per-origin `localStorage`; clear the site data and it's gone. There is no save mid-run, no gamepad support, and no i18n.
-
-## Mobile
-
-Portrait at 390×844: 48 px D-pad, no horizontal overflow, tap-wait advances the turn, start button 48 px. Landscape at 844×390: map on the left at viewport height, pad beside it, message line below, nothing clipped. Safe-area insets respected, `viewport-fit=cover`. Screenshots: [docs/assets/mobile.png](docs/assets/mobile.png).
+On phones, use the D-pad or swipe the map. The landscape play view puts the controls beside the map; the title instructions can scroll. See [the portrait screenshot](docs/assets/mobile.png).
 
 ## Documentation
 
@@ -83,9 +69,8 @@ Portrait at 390×844: 48 px D-pad, no horizontal overflow, tap-wait advances the
 
 ## Limits
 
-- The balance is a plateau, not a point: refill 21 makes it tighter, refill 23 looser. The shipped point has headroom on all three bands.
-- The hood is a skill move. A bot that hoods on a deliberate rule gains points; a bot that spams it loses them. Whether it feels good in the hand is not something a bot can say.
-- Floor one is deliberately quiet; a run is 8–12 minutes.
+- The balance figures come from bots with map information, not from human playtests.
+- Sound has test coverage in Chromium, not a listening study across browsers. The record uses local storage, and there is no mid-run save, gamepad support or translation.
 - One file, so no modules, no build, no assets. Editing means editing `index.html` and re-running the suite.
 
 ## Security status

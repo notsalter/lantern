@@ -1,6 +1,6 @@
 # Testing
 
-Sixteen Playwright scripts drive the real file over `file://`. No mocks: the tests press keys, tap buttons and read `G` back through the page.
+Seventeen Playwright scripts drive the real file over `file://`. No mocks: the tests press keys, tap buttons and read `G` back through the page.
 
 ## Setup
 
@@ -35,17 +35,18 @@ npm run balance            # 200-seed sweep -> balance_200.json
 | `seal.mjs` | 5: under 20 refuses and says the price, exactly 20 pays and wins, 60 → 40, dry is refused, floors 1–4 stay free |
 | `record.mjs` | 12: fresh storage, stable daily seed, death recorded, reload persists, betterRun order, share line copies, missing/hostile storage degrades silently |
 | `audio.mjs` | 6: no AudioContext before the first gesture, all 17 cues render non-zero offline, drone pitch drops with depth, mute is a true no-op, 5 step timbres, 4 proximity cues |
-| `a11y.mjs` | 19: 390×844 and 844×390 layouts, 48 px targets, pad tap advances a turn, tab order + focus outline, aria-live, canvas label, reduced motion |
+| `a11y.mjs` | 21: 390×844 and 844×390 layouts, 48 px targets, pad tap advances a turn, Enter and Space activate Sound, tab order + focus outline, aria-live, canvas label, reduced motion |
 | `keys.mjs` | arrows + wasd + wait + hood + r + Enter, with no double-fire |
 | `listen.mjs` | the `.` listen text, near and far |
 | `anim2.mjs` | a real keydown starts the tween (slide origin set between cells) |
-| `final.mjs` | a keyboard-only run on seed 10 reaches the win screen (turn 81) |
+| `final.mjs` | replays actual arrow keys on seed 10 and asserts a win and the post-payment oil in the HUD |
+| `fairness.mjs` | checks same-seed replay, native keyboard Daily, mute, legal contact, blocked retreat, stable map memory and fuel feedback |
 | `baseline.mjs` | light recompute time and rAF pacing |
 | `fuzz.mjs` | 2,000 random inputs × screens with invariant checks after each; 500-turn leak bound; restart resets |
 | `fuzz1.mjs` | a second independent 2,000-input fuzz that also forces deaths and wins |
 | `balance.mjs` | the 200-seed three-bot sweep; pass a config JSON to override tunables |
 
-`finalshots.mjs` writes the nine screenshots; `hoodprobe.mjs` / `hoodprobe2.mjs` are the hood-value sweeps described in [BALANCE.md](BALANCE.md).
+`finalshots.mjs` writes screenshots. The legacy hood probes use the historical policy; use `balance.mjs` for the current action and collision checks.
 
 ## Invariants the fuzzers check
 

@@ -4,7 +4,7 @@ One sentence: **carry the lantern down five floors and pay the last door 20 oil 
 
 ## The turn
 
-You and everything else move one cell per turn. Walls don't cost a turn. Every other action — a step, a wait/listen, drawing or raising the hood, stepping into the sealed hatch without the price — costs one turn and burns oil.
+Move one cell north, south, east or west. A wall bump is free. Walking, striking, listening, using the hood and trying a sealed hatch without the price each spend a turn. Enemies can strike from the four neighboring cells, not the diagonals.
 
 At the start of a run the lantern holds **50**. Every turn burns 1, and an open (unhooded) lantern burns one extra measure **every 6 turns**. Reaching a new floor raises the lantern to **22** if it is below that; it never lowers it. A flask of oil adds **22** (cap 60).
 
@@ -14,7 +14,7 @@ When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2
 
 - Reach is a function of oil and hood state: about **4.6 cells** at empty to **8** at full, **3.2** hooded, **2.3** when out.
 - Light is blocked by walls and pillars, so corners and columns throw hard shadow wedges.
-- A tile you have seen stays visible as a cold, flat slate — memory, not light. You can navigate by it; nothing can hide in it.
+- A tile you have seen stays visible as cold slate. This is map memory, not live light: a remembered tile can still hide a creature.
 - Below 10 oil the reach stutters and the pips in the HUD pulse.
 
 ## The four creatures
@@ -22,7 +22,7 @@ When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2
 | Creature | In light | In dark | Wounds | First floor |
 | --- | --- | --- | --- | --- |
 | **Walker** | hunts the light, steps every other round | same | 1 | 1 |
-| **Stalker** | backs away from lit cells, cannot be struck there | closes in, strikes only from the dark | 1 | 2 |
+| **Stalker** | backs away from the lantern; stops if boxed in | closes in, strikes only from the dark | 1 | 2 |
 | **Pale thing** | frozen solid while lit | two strides per round | 2 | 3 |
 | **Moth** | flies to an open lantern and drinks 8 oil, then rests 3 turns | blind, wanders | none — it never hurts you | 4 |
 
@@ -33,15 +33,19 @@ When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2
 
 ## The hood
 
-`h` draws the hood: the reach drops to 3.2 cells, the light turns steel-blue and cold, and the burn drops to the base 1 per turn. It is not a free saving — the cone of vision is what keeps you alive — but a **well-timed** hood (when the oil is tight and nothing is close) is worth real points; hood-spam loses them. See [BALANCE.md](BALANCE.md).
+`h` draws the hood: the reach drops to 3.2 cells, the light turns steel-blue and cold, and the burn drops to the base 1 per turn. It is not a free saving — the cone of vision is what keeps you alive — so use it when you can afford to see less. See [BALANCE.md](BALANCE.md) for the planner’s policy.
 
 ## The stairs and the last door
 
 - Each floor has one stair, placed in the farthest room from your start. Walking onto it descends and raises the lantern to at least 22.
-- ` `.` listens: within 7 steps the message strip names a direction and a rough distance ("the stair wind comes from the north — close").
-- **Floor 5's stair is sealed**: a riveted iron hatch with `20` cut into the plate. Step on it with 20 oil and you pay, it flares, and you win. Step on it with less and the message says exactly how short you are, and the turn is spent.
+- `.` listens: within 7 steps the message strip names a direction and a rough distance ("the stair wind comes from the north — close").
+- **Floor 5's stair is sealed**: a riveted iron hatch with `20` cut into the plate. Step on it with 20 oil and you pay, it flares, and you win. If you try with less, you stay beside the hatch and spend a turn. The message shows the price and how much oil you have.
 
 Remaining oil at the win is shown on the win screen; the run's stats (turns, kills, oil) are kept in the record.
+
+## Replay a seed
+
+**Light the lantern** on a fresh load starts a new seed; the room behind the title is only scenery. **Daily** uses the date’s seed. **Try again** and **Play again** replay the same seed; **New seed** and `R` prepare a fresh one. The sound setting stays as you left it while the page is open.
 
 ## The record
 
