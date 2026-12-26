@@ -27,7 +27,7 @@ npm run balance           # 200-seed sweep -> balance_200.json
 | `balance.mjs` | the 200-seed three-bot sweep (override tunables with a JSON argument) |
 | `keys.mjs`, `listen.mjs`, `anim2.mjs`, `final.mjs`, `baseline.mjs` | keys/wait/hood/reset, listen text, tween start, a keyboard win, frame timing |
 | `cistern.mjs` | 17 checks: sound paths, water layout and movement, matched input, wake visibility and reduced motion |
-| `entry.mjs` | 47 checks: first-screen controls, focus, six viewports, touch swipes, pause-free restart and clipboard feedback |
+| `entry.mjs` | 57 checks: first-screen controls, focus, seven viewports, touch swipes, held-key recovery and clipboard feedback |
 | `finalshots.mjs` | writes the nine screenshots in `docs/assets/` |
 | `hoodprobe.mjs`, `hoodprobe2.mjs` | hood-value sweeps (see docs/BALANCE.md) |
 

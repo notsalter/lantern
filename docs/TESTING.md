@@ -36,7 +36,7 @@ npm run balance            # 200-seed sweep -> balance_200.json
 | `record.mjs` | 12: fresh storage, stable daily seed, death recorded, reload persists, betterRun order, share line copies, missing/hostile storage degrades silently |
 | `audio.mjs` | 6: no AudioContext before the first gesture, all 20 cues render non-zero offline, drone pitch drops with depth, mute is a true no-op, 5 step timbres, 4 proximity cues |
 | `a11y.mjs` | 21: 390×844 and 844×390 layouts, 48 px targets, pad tap advances a turn, Enter and Space activate Sound, tab order + focus outline, aria-live, canvas label, reduced motion |
-| `entry.mjs` | 47 checks across six viewport sizes: title buttons, keyboard notes, touch gestures, restart, Daily, mute, hood and clipboard |
+| `entry.mjs` | 57 checks across seven viewport sizes: title buttons, keyboard notes, touch gestures, restart, Daily, mute, hood and clipboard |
 | `keys.mjs` | arrows + wasd + wait + hood + r + Enter, with no double-fire |
 | `listen.mjs` | the `.` listen text, near and far |
 | `cistern.mjs` | water layout, keyboard and touch listening, sound range, concealed targets, damage priority, reflection/ripple clipping and reduced motion |

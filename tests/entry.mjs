@@ -1,9 +1,10 @@
 import { launch, GAME_URL, check } from './harness.mjs';
+import { seed10Route } from './fixtures/seed10.mjs';
 
 const browser = await launch();
 const { check: test, report } = check();
 const errors = [];
-const cases = [[320,568,true], [390,844,true], [568,320,true], [844,390,true], [1024,600,false], [1280,800,false]];
+const cases = [[320,568,true], [390,844,true], [568,320,true], [844,390,true], [844,521,true], [1024,600,false], [1280,800,false]];
 try {
   for (const [width,height,touch] of cases) {
     const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});
@@ -81,18 +82,41 @@ try {
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   const swiped = await phone.evaluate(() => ({x:G.player.x,y:G.player.y,turn:G.turn,scrollY}));
   test('a real touch gesture moves one cell instead of scrolling the map', swiped.x===before.x+before.dx && swiped.y===before.y+before.dy && swiped.turn===before.turn+1 && swiped.scrollY===0, swiped);
-  await phone.context().grantPermissions(['clipboard-read','clipboard-write']);
-  await phone.bringToFront();
-  await phone.evaluate(async () => { await navigator.clipboard.writeText('Ready'); win(); });
-  await phone.locator('#btnShare').tap();
-  const copied = await phone.waitForFunction(() => {
+  await phone.close();
+
+  const carry = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  carry.on('pageerror',e=>errors.push(e.message)); await carry.goto(GAME_URL);
+  await carry.evaluate(() => newGame(10)); await carry.locator('#btnStart').tap();
+  for (const move of seed10Route) {
+    await carry.keyboard.press(move);
+    if (await carry.evaluate(() => G.floor === 3)) break;
+  }
+  const cistern = await carry.evaluate(() => ({floor:G.floor, message:msgEl.textContent, down:document.querySelector('[data-act=down]').getBoundingClientRect().bottom, h:innerHeight}));
+  test('small portrait keeps the whole pad visible through the real Cistern arrival', cistern.floor===3 && /Cistern/.test(cistern.message) && cistern.down<=cistern.h, cistern);
+  await carry.evaluate(() => { G.player.hp = 1; G.player.torches = 0; G.player.lantern = false; G.enemies = []; G.turn = 1; });
+  await carry.locator('[data-act=wait]').focus(); await carry.keyboard.down('Enter');
+  await carry.locator('#btnAgain').waitFor({state:'visible'});
+  await carry.keyboard.down('Enter'); await carry.keyboard.up('Enter');
+  test('held Enter does not skip the result when focus moves to retry', await carry.evaluate(() => overlayState === 'dead' && document.activeElement.id==='btnAgain'));
+  await carry.keyboard.press('Enter');
+  test('a fresh Enter activates the focused retry', await carry.evaluate(() => overlayState === 'title' && G.seed === 10));
+  await carry.close();
+
+  const copyPage = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  copyPage.on('pageerror',e=>errors.push(e.message)); await copyPage.goto(GAME_URL);
+  await copyPage.locator('#btnStart').tap();
+  await copyPage.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await copyPage.bringToFront();
+  await copyPage.evaluate(async () => { await navigator.clipboard.writeText('Ready'); win(); });
+  await copyPage.locator('#btnShare').tap();
+  const copied = await copyPage.waitForFunction(() => {
     const text = document.querySelector('.copy-status').textContent;
     return text === 'Result copied.' || text === 'Could not copy the result.' ? text : null;
-  }, null, {timeout:5000}).then(h => h.jsonValue()).catch(() => phone.locator('.copy-status').textContent());
-  test('Copy result writes the run to the clipboard', copied === 'Result copied.' && await phone.evaluate(async () => (await navigator.clipboard.readText()).includes(`seed ${G.seed}`)), copied);
-  const previous = await phone.evaluate(() => G.seed);
-  await phone.locator('#btnNew').tap();
-  test('New seed changes the upcoming dungeon without starting it', await phone.evaluate(old => G.seed !== old && G.turn === 0 && overlayState === 'title', previous));
+  }, null, {timeout:5000}).then(h => h.jsonValue()).catch(() => copyPage.locator('.copy-status').textContent());
+  test('Copy result writes the run to the clipboard', copied === 'Result copied.' && await copyPage.evaluate(async () => (await navigator.clipboard.readText()).includes(`seed ${G.seed}`)), copied);
+  const previous = await copyPage.evaluate(() => G.seed);
+  await copyPage.locator('#btnNew').tap();
+  test('New seed changes the upcoming dungeon without starting it', await copyPage.evaluate(old => G.seed !== old && G.turn === 0 && overlayState === 'title', previous));
   test('no browser errors', errors.length === 0,errors);
   process.exitCode=report()?1:0;
 } finally { await browser.close(); }

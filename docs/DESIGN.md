@@ -47,7 +47,7 @@ Turn resolution records explored cells using the lantern’s grid position and u
 
 A quiet entry for first-time and returning roguelike players: amber on stone, with balanced energy, a consistent flow that splits on short landscape screens, and restrained motion (2 / 2 / 2). The lit title room is the image; Start is the accent. The rules sit under Field notes so players can enter immediately or read at their own pace.
 
-The parchment and amber keep interface text legible against dark surfaces. Existing monospace text stays compact and keeps seed and fuel digits aligned. The playfield scales from the available height, reserving room for the status and pad. On short landscape screens, the title or result panel takes the side column that would otherwise hold the pad. The panel can scroll; the actions sit before the longer reading. All of this is CSS and native controls, not a second screenset.
+The parchment and amber keep interface text legible against dark surfaces. Existing monospace text stays compact and keeps seed and fuel digits aligned. On touch portrait screens the map takes the height left after laying out the status text and controls, so even a longer arrival message does not push the pad down. Other play layouts cap board height at the visible viewport. On short landscape screens, the title or result panel takes the side column that would otherwise hold the pad. The panel can scroll; the actions sit before the longer reading. All of this is CSS and native controls, not a second screenset.
 
 ## Accessibility
 
