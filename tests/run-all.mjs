@@ -21,6 +21,7 @@ const suite = [
   ['record.mjs', [], 'checks'],
   ['audio.mjs', [], 'checks'],
   ['a11y.mjs', [], 'checks'],
+  ['entry.mjs', [], 'checks'],
   ['keys.mjs', [], 'json'],
   ['listen.mjs', [], 'json'],
   ['cistern.mjs', [], 'checks'],

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { open } from './harness.mjs';
+import { seed10Route as route } from './fixtures/seed10.mjs';
 
 const { browser, page, errs } = await open();
 // A known route on seed 10. After selecting the seed, all actions are real keys.
-const route = 'wwwwwwdwwwwwaaaaaawssdssssssssddddddddaaaawwwwawwwwwwaaaawwwwwwwwdwwwwaaaawasddddddddsssds';
 const arrows = { w: 'ArrowUp', a: 'ArrowLeft', s: 'ArrowDown', d: 'ArrowRight' };
 try {
   await page.evaluate(() => newGame(10));
