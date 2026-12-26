@@ -4,7 +4,7 @@ import { seed10Route } from './fixtures/seed10.mjs';
 const browser = await launch();
 const { check: test, report } = check();
 const errors = [];
-const cases = [[320,568,true], [390,844,true], [568,320,true], [844,390,true], [844,521,true], [1024,600,false], [1280,800,false]];
+const cases = [[320,568,true], [390,844,true], [568,320,true], [844,390,true], [844,521,true], [700,780,false], [1024,600,false], [1280,800,false]];
 try {
   for (const [width,height,touch] of cases) {
     const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});
@@ -29,6 +29,13 @@ try {
     test(`${width}×${height}: dungeon, status and applicable pad fit after starting`, game.map && game.msg && game.pad && game.turn === 0 && game.active === 'game' && game.scrollY === 0, game);
     if (touch) await page.locator('#pad [data-act="wait"]').tap(); else await page.keyboard.press('.');
     test(`${width}×${height}: Listen spends one turn`, await page.evaluate(() => G.turn === 1));
+    if (!touch && width === 700) {
+      const desk = await page.evaluate(() => ({
+        pad: getComputedStyle(document.querySelector('#pad')).display,
+        w: Math.round(canvas.getBoundingClientRect().width),
+      }));
+      test('a narrow mouse window hides the pad and keeps a larger board', desk.pad === 'none' && desk.w >= 420, desk);
+    }
     if (touch) {
       await page.locator('#pad [data-act="hood"]').tap();
       test(`${width}×${height}: hood exposes its current state`, await page.evaluate(() => !!G.player.shaded && document.querySelector('#pad [data-act="hood"]').getAttribute('aria-pressed') === 'true' && G.turn === 2));

@@ -113,7 +113,7 @@
   /* focus rings, for keyboard users */
   button:focus-visible, summary:focus-visible, canvas:focus-visible, #pad button:focus-visible, .panel button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   .panel button.ghost:focus-visible { outline-color:var(--ink); }
-  @media (pointer: coarse), (max-width:720px) {
+  @media (pointer: coarse) {
     body { --board-w:clamp(130px, calc((100dvh - 322px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .75), 600px); }
     #pad { display:flex; }
     #help { display:none; }
@@ -125,7 +125,7 @@
     body { padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
                    calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
   }
-  @media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:720px) {
+  @media (orientation:portrait) and (pointer:coarse) {
     body { height:100dvh; min-height:0; }
     header { flex:none; }
     #play[data-view="run"] { flex:1; min-height:0;
@@ -134,7 +134,7 @@
     #play[data-view="run"] #stage { width:100%; align-self:stretch; container-type:size; display:grid; place-items:center; }
     #play[data-view="run"] canvas { width:min(100%,75cqh); }
   }
-  @media (orientation:landscape) and (max-height:520px), (orientation:landscape) and (pointer:coarse) and (max-height:640px) {
+  @media (orientation:landscape) and (pointer:coarse) and (max-height:640px) {
     body { --board-w:clamp(125px,calc((100dvh - 114px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .75),310px);
       --layout-w:min(100%,646px);
       padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
