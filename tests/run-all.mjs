@@ -23,6 +23,7 @@ const suite = [
   ['a11y.mjs', [], 'checks'],
   ['keys.mjs', [], 'json'],
   ['listen.mjs', [], 'json'],
+  ['cistern.mjs', [], 'checks'],
   ['anim2.mjs', [], 'json'],
   ['final.mjs', [], 'json'],
   ['baseline.mjs', [], 'perf'],

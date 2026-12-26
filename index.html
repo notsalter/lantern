@@ -172,6 +172,9 @@ const STEPS = {
 };
 const K = { WALKER: "walker", STALKER: "stalker", PALE: "pale", MOTH: "moth", OIL: "oil" };
 const FLOORS = 5;
+const CISTERN = 3;
+const HEAR_STONE = 5, HEAR_WATER = 8;
+const SOUND_DIRS = [[0, -1, 'north'], [1, 0, 'east'], [0, 1, 'south'], [-1, 0, 'west']];
 const SHADE_R = 3.2;          // hooded lantern radius
 const SIGHT = 6;              // (legacy) how far a walker notices an unhooded lantern at full strength
 let SEAL_COST = 20;           // floor 5's stair is sealed in iron and drinks this much oil to open
@@ -380,7 +383,6 @@ function newGame(seed, state = 'title') {
     lastEmber: 0,
     lastHp: 8,
     stats: { kills: 0, oil: 0 },
-    taughtPale: false,
     killedBy: "",
     heartbeatAt: 0,
     dust: [],
@@ -432,6 +434,15 @@ function buildFloor(floorNo, isStart) {
     if (d > fd) { fd = d; far = r; }
   }
   G.exit.x = far.cx; G.exit.y = far.cy;
+  G.water = new Uint8Array(W * H);
+  if (floorNo === CISTERN) {
+    for (const room of G.rooms) {
+      for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
+        if (!isWall(x, y)) G.water[y * W + x] = 1;
+      }
+    }
+    G.water[G.exit.y * W + G.exit.x] = 0;
+  }
 
   // enemies
   G.enemies = [];
@@ -499,6 +510,10 @@ function isWall(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return true;
   return G.map[y][x] === '#';
 }
+function waterAt(x, y) {
+  return x >= 0 && x < W && y >= 0 && y < H && G.water[y * W + x] === 1;
+}
+
 function enemyAt(x, y) {
   return G.enemies.find(e => e.alive && e.x === x && e.y === y);
 }
@@ -611,8 +626,9 @@ function tryMovePlayer(dx, dy) {
   G.player.x = nx; G.player.y = ny;
   markMove(G.player, cvx, cvy, now);
   G.player.lunge = null;
-  sfx('step');
-  G.fx.push({ type: 'ripple', x: nx, y: ny, t: 1 });
+  const wading = waterAt(nx, ny);
+  sfx(wading ? 'wade' : 'step');
+  if (!wading || !REDUCED) G.fx.push({ type: wading ? 'splash' : 'ripple', x: nx, y: ny, t: 1 });
   // pick up
   const it = itemAt(nx, ny);
   if (it) {
@@ -645,24 +661,61 @@ function tryMovePlayer(dx, dy) {
   endTurn();
 }
 
-function playerWait() {
-  // waiting is listening: the stair answers if it is near
-  if (G && !G.over && !overlayState) {
-    const p = G.player, ex = G.exit;
-    const dx = ex.x - p.x, dy = ex.y - p.y;
-    const m = Math.abs(dx) + Math.abs(dy);
-    if (m <= 7) {
-      const ns = dy < 0 ? "north" : "south", ew = dx > 0 ? "east" : "west";
-      const dir = (dx === 0) ? ns : (dy === 0) ? ew : ns + "-" + ew;
-      const dist = m <= 2 ? "right beside you" : m <= 4 ? "close" : "not far";
-      sfx('listen');
-      flash("You listen. The stair wind comes from the " + dir + " — " + dist + ".");
-    } else {
-      sfx('step');
-      flash("You listen. Only the dark answers.");
+function hearCreature() {
+  const p = G.player;
+  const sources = new Map();
+  for (const e of G.enemies) {
+    if (!e.alive || (e.type === K.PALE && e.frozen) || lightAt(e.x, e.y) > 0) continue;
+    const wet = e.type !== K.MOTH && waterAt(e.x, e.y);
+    const reach = wet ? HEAR_WATER : HEAR_STONE;
+    if (Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= reach) {
+      sources.set(e.y * W + e.x, { reach, wet, flying: e.type === K.MOTH });
     }
   }
+  if (!sources.size) return null;
+  // Sound reaches you along passages; the first leg is the only direction you get.
+  const queue = [[p.x, p.y, 0, '']];
+  const visited = new Set([p.y * W + p.x]);
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y, distance, direction] = queue[i];
+    const source = sources.get(y * W + x);
+    if (source && distance > 0 && distance <= source.reach) return { direction, ...source };
+    if (distance === HEAR_WATER) continue;
+    for (const [dx, dy, name] of SOUND_DIRS) {
+      const nx = x + dx, ny = y + dy, cell = ny * W + nx;
+      if (isWall(nx, ny) || visited.has(cell)) continue;
+      visited.add(cell);
+      queue.push([nx, ny, distance + 1, direction || name]);
+    }
+  }
+  return null;
+}
+
+function playerWait() {
+  if (!G || G.over || overlayState) return;
+  const p = G.player, ex = G.exit;
+  const threat = hearCreature();
+  const dx = ex.x - p.x, dy = ex.y - p.y;
+  const m = Math.abs(dx) + Math.abs(dy);
+  let stair = '';
+  if (m === 0) stair = 'The stair is underfoot.';
+  else if (m <= 7) {
+    const ns = dy < 0 ? 'north' : 'south', ew = dx > 0 ? 'east' : 'west';
+    const dir = dx === 0 ? ns : dy === 0 ? ew : ns + '-' + ew;
+    const distance = m <= 2 ? 'right beside you' : m <= 4 ? 'close' : 'not far';
+    stair = `The stair wind comes from the ${dir}, ${distance}.`;
+  }
+  const { hp, torches, lantern, warnedLow } = p;
   endTurn();
+  if (G.over || p.hp < hp || (lantern && !p.lantern) || (!warnedLow && p.warnedLow) || torches - p.torches > 2) return;
+  if (threat) {
+    const sound = threat.wet ? 'Water stirs to the' : threat.flying ? 'Wings brush stone to the' : 'A footstep carries from the';
+    flash(`${sound} ${threat.direction}.${stair ? ' ' + stair : ''}`);
+    sfx(threat.wet ? 'listenWater' : 'listen');
+  } else {
+    flash('You listen. ' + (stair || 'Only the dark answers.'));
+    if (stair) sfx('listen');
+  }
 }
 
 function toggleHood() {
@@ -846,6 +899,10 @@ function slideEnemy(e, dx, dy) {
   const [vx, vy] = visPos(e, now, WALK_MS);
   e.x += dx; e.y += dy;
   markMove(e, vx, vy, now);
+  if (e.type !== K.MOTH && waterAt(e.x, e.y) && lightAt(e.x, e.y) > 0) {
+    if (!REDUCED) G.fx.push({ type: 'splash', x: e.x, y: e.y, t: 1 });
+    if (cheb([e.x, e.y], [G.player.x, G.player.y]) <= 3) sfx('wadeFar');
+  }
 }
 function stepToward(e, target) {
   const opts = enemySteps(e);
@@ -893,11 +950,12 @@ function descend() {
   G.over = false;
   updateExploration();
   let sub = "The stairs are somewhere in the dark.";
-  if (G.floor === 3 && !G.taughtPale) { G.taughtPale = true; sub = "Something pale is here. Light freezes it; the dark lets it run."; }
+  if (G.floor === CISTERN) sub = "Water carries footsteps. Listen for movement. Light holds the pale things still.";
   else if (G.floor === 4) sub = "Deeper. Moths are here — they drink the lantern, and the hood hides it.";
   else if (G.floor === 5) sub = "The last floor. The stair is sealed — it drinks " + SEAL_COST + " oil to open.";
-  G.card = { t: 1, title: "Floor " + G.floor, sub };
-  flash("You descend. Floor " + G.floor + ". " + sub);
+  const title = G.floor === CISTERN ? 'The Cistern' : 'Floor ' + G.floor;
+  G.card = { t: 1, title, sub: G.floor === CISTERN ? 'Still water carries a footstep.' : sub };
+  flash(`You descend. ${title}. ${sub}`);
   if (typeof AC !== 'undefined' && AC) { startDrone(); }
   renderAll();
 }
@@ -1089,7 +1147,7 @@ function updateDrone() {
   if (low > 0.5 && !p.lantern) drone.g.gain.setTargetAtTime(0.22, AC.currentTime, 0.5);
 }
 
-// per-floor footstep: stone on 1, grit on 2, wet on 3, hollow on 4, iron on 5
+// Dry footsteps change with depth; wading has its own cue.
 function stepSound() {
   if (!AC || !G || !G.audioOn) return;
   const f = G.floor;
@@ -1118,6 +1176,15 @@ function sfx(kind) {
   if (!AC) return;
   switch (kind) {
     case 'step': stepSound(); break;
+    case 'wade':
+    case 'wadeFar': {
+      const k = kind === 'wade' ? 1 : 0.42;
+      noise(0.13, 0.061 * k, 1500, 0.95);
+      tone(116, 0.10, 'sine', 0.029 * k);
+      tone(204, 0.07, 'sine', 0.014 * k, 0.035);
+      break;
+    }
+    case 'listenWater': noise(0.18, 0.029, 850); tone(260, 0.16, 'sine', 0.022, 0.03); break;
     case 'hood': noise(0.14, 0.035, 500); tone(210, 0.16, 'triangle', 0.03); tone(140, 0.2, 'sine', 0.028, 0.05); break;
     case 'unhood': noise(0.09, 0.03, 1500); tone(300, 0.1, 'triangle', 0.04); tone(420, 0.14, 'sine', 0.03, 0.06); break;
     case 'crack': tone(1200, 0.04, 'square', 0.02); tone(900, 0.06, 'square', 0.02, 0.03); break;
@@ -1144,6 +1211,7 @@ function sfx(kind) {
 
 // ───────────────────────── rendering ─────────────────────────
 let sceneCanvas = null, sceneCtx = null, maskCanvas = null, maskCtx = null, maskImg = null;
+let waterPath = null;
 
 function hash2(x, y, s) {
   let h = (x * 374761393 + y * 668265263 + s * 362437) | 0;
@@ -1154,10 +1222,74 @@ function hash2(x, y, s) {
 
 function cellPx(x) { return x * CELL + CELL / 2; }
 
-// full-brightness map, drawn once per floor; the light mask does the darkening
+function paintWaterTile(s, x, y) {
+  const px = x * CELL, py = y * CELL;
+  const v = Math.floor(hash2(x, y, 27) * 9);
+  s.fillStyle = `rgb(${53 + v},${81 + v},${95 + v})`;
+  s.fillRect(px, py, CELL, CELL);
+  s.strokeStyle = '#aec1be1a';
+  s.beginPath();
+  s.moveTo(px, py + CELL - 1); s.lineTo(px + CELL, py + CELL - 1);
+  const joint = y % 2 === 0 ? 1 : 21;
+  s.moveTo(px + joint, py); s.lineTo(px + joint, py + CELL);
+  s.stroke();
+  const side = (dry, x0, y0, width, height) => {
+    if (!dry) return;
+    s.fillStyle = '#15232b99'; s.fillRect(px + x0, py + y0, width, height);
+  };
+  side(!waterAt(x, y - 1), 0, 0, CELL, 4);
+  side(!waterAt(x, y + 1), 0, CELL - 4, CELL, 4);
+  side(!waterAt(x - 1, y), 0, 0, 4, CELL);
+  side(!waterAt(x + 1, y), CELL - 4, 0, 4, CELL);
+  s.strokeStyle = '#b6cfcb55';
+  s.beginPath();
+  if (!waterAt(x, y - 1)) { s.moveTo(px + 2, py + 4); s.lineTo(px + CELL - 2, py + 4); }
+  if (!waterAt(x, y + 1)) { s.moveTo(px + 2, py + CELL - 4); s.lineTo(px + CELL - 2, py + CELL - 4); }
+  if (!waterAt(x - 1, y)) { s.moveTo(px + 4, py + 2); s.lineTo(px + 4, py + CELL - 2); }
+  if (!waterAt(x + 1, y)) { s.moveTo(px + CELL - 4, py + 2); s.lineTo(px + CELL - 4, py + CELL - 2); }
+  s.stroke();
+}
+
+function paintWaterSurface(px, py, now) {
+  if (!waterPath) return;
+  ctx.save();
+  ctx.clip(waterPath);
+  const p = G.player, time = REDUCED ? 0 : now;
+  if (p.lantern) {
+    const warm = warmth();
+    const x = px + 15, y = py + 13;
+    const sheen = ctx.createRadialGradient(x, y + 11, 2, x, y + 11, 70);
+    sheen.addColorStop(0, warm > 0.5 ? '#ffc17d55' : '#b5d8ff55');
+    sheen.addColorStop(1, '#a9e9ff00');
+    ctx.fillStyle = sheen; ctx.fillRect(x - 70, y - 59, 140, 140);
+    ctx.fillStyle = warm > 0.5 ? '#ffcf8b' : '#c8e5f8';
+    for (let i = 0; i < 10; i++) {
+      const sway = Math.sin(time / 210 + i * 1.3);
+      const w = 4 + i * 3.8 + 2 * sway;
+      ctx.globalAlpha = 0.78 * (1 - i / 10);
+      ctx.fillRect(x + sway * (i + 3) - w / 2, y + 4 * i, w, i < 3 ? 2 : 1.25);
+    }
+  }
+  if (!REDUCED) {
+    ctx.strokeStyle = '#c7e9e4';
+    ctx.lineWidth = 1.35;
+    for (const f of G.fx) {
+      if (f.type !== 'splash') continue;
+      const spread = 7 + (1 - f.t) * 29;
+      ctx.globalAlpha = Math.max(0, f.t) * 0.70;
+      ctx.beginPath(); ctx.ellipse(cellPx(f.x), cellPx(f.y) + 10, spread, spread * 0.39, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha *= 0.5;
+      ctx.beginPath(); ctx.ellipse(cellPx(f.x), cellPx(f.y) + 10, spread * 0.66, spread * 0.24, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// Full-brightness map, cached per floor and multiplied by the light mask.
 function buildScene() {
   if (!sceneCanvas) { sceneCanvas = document.createElement('canvas'); sceneCanvas.width = CW; sceneCanvas.height = CH; sceneCtx = sceneCanvas.getContext('2d'); }
   const s = sceneCtx;
+  waterPath = null;
   s.fillStyle = '#000'; s.fillRect(0, 0, CW, CH);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const px = x * CELL, py = y * CELL;
@@ -1197,6 +1329,10 @@ function buildScene() {
       s.stroke();
       // mortar speckle
       if (v > 0.72) { s.fillStyle = 'rgba(0,0,0,0.18)'; s.fillRect(px + 6, py + 9, 5, 2); }
+    } else if (waterAt(x, y)) {
+      waterPath ||= new Path2D();
+      waterPath.rect(px, py, CELL, CELL);
+      paintWaterTile(s, x, y);
     } else {
       const v = hash2(x, y, 7);
       const c = 118 + v * 16;
@@ -1500,6 +1636,7 @@ function draw() {
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(sceneCanvas, 0, 0);
+  paintWaterSurface(px, py, now);
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(maskCanvas, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
@@ -1934,7 +2071,7 @@ function showOverlay() {
       Walkers chase the light. Stalkers keep to the dark and strike when the light can't find them. Pale things freeze in the light and run when it leaves them. Moths want the flame, not you: they drink its oil, and only the hood hides it from them.</p>
       <p class="small"><kbd>h</kbd> draws the hood: a small, cold light that burns slower and keeps the dark closer.</p>
       <p class="small">Move with <kbd>wasd</kbd> or arrows. Walk into a creature to strike.<br>
-      <kbd>.</kbd> listens: the stairs answer when they are near. Reach the stairs to descend.</p>
+      <kbd>.</kbd> listens for nearby steps and stair wind. Reach the stairs to descend.</p>
       <p class="small record"><span class="num">${dailySeed()}</span> today &nbsp;·&nbsp; best ${escapeHtml(recordLine(loadRecord().best))}</p>
       <p class="small hintline"><kbd>Enter</kbd> begin &nbsp; <kbd>m</kbd> sound &nbsp; <kbd>r</kbd> new run</p>
       <div class="btnrow">

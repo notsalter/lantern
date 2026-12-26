@@ -11,7 +11,7 @@ const pre = await p.evaluate(() => ({ ac: AC === null, over: overlayState }));
 check('no AudioContext before the first gesture', pre.ac === true, pre);
 
 // 2. every cue renders non-zero output through an OfflineAudioContext
-const cues = ['step','hood','unhood','crack','heartbeat','gutter','listen','moth','bump','pickup','kill','hurt','descend','seal','death','win','title'];
+const cues = ['step','wade','wadeFar','listenWater','hood','unhood','crack','heartbeat','gutter','listen','moth','bump','pickup','kill','hurt','descend','seal','death','win','title'];
 const offline = await p.evaluate(async (cues) => {
   // build a small offline context per cue: render 0.7s and measure peak
   const out = {};
@@ -30,7 +30,7 @@ const offline = await p.evaluate(async (cues) => {
   return out;
 }, cues);
 const zero = Object.entries(offline).filter(([,v]) => typeof v !== 'number' || v <= 0.0005);
-check('all 17 sfx cues render non-zero offline', zero.length === 0, zero.length ? zero : offline);
+check(`all ${cues.length} sfx cues render non-zero offline`, zero.length === 0, zero.length ? zero : offline);
 
 // 3. floor drone renders non-zero, and its base pitch drops with depth
 const dr = await p.evaluate(async () => {
@@ -58,7 +58,7 @@ check('floor drone renders non-zero and drops in pitch with depth', dr[1].peak >
 // 4. with audio off nothing schedules (no throw, sfx no-op)
 const off = await p.evaluate(() => {
   G.audioOn = false; AC = null;
-  try { sfx('win'); sfx('step'); sfx('heartbeat'); return { ac: AC === null, ok: true }; } catch (e) { return { ok: false, e: e.message }; }
+  try { sfx('win'); sfx('step'); sfx('wade'); sfx('listenWater'); sfx('heartbeat'); return { ac: AC === null, ok: true }; } catch (e) { return { ok: false, e: e.message }; }
 });
 check('sfx is a safe no-op with audio disabled', off.ok && off.ac === true, off);
 

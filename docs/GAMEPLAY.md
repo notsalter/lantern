@@ -31,6 +31,14 @@ When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2
 - The moth only cares about the flame. **The hood hides the lantern from it**: hooded, it loses the light and wanders. That leaves three answers — hood it, kill it, or outrun it — and none of them is always right.
 - A creature that comes close announces itself: a sound cue per type that rises in three bands, and one line on the message strip ("Something moves in the dark.", "A moth flutters near the light.").
 
+## The Cistern
+
+The rooms on floor three hold shallow water; the connecting passages and stair landing are dry. Walk or fight as usual. The surface takes the lantern's reflection, and a footstep leaves a wake where there is light to see it.
+
+Press `.` or use the center of the touch pad to listen. The nearest audible concealed creature gives you the direction of the first passage the sound comes through, not its tile or identity. Sound reaches up to five floor steps over stone and eight from a creature wading through water. Solid walls block it unless there is a passage around them. The stair still has its own hint, and the text works on mute. A hit or urgent fuel warning takes precedence.
+
+![The lantern and a trail of ripples in a flooded room on floor three](assets/cistern.png)
+
 ## The hood
 
 `h` draws the hood: the reach drops to 3.2 cells, the light turns steel-blue and cold, and the burn drops to the base 1 per turn. It is not a free saving — the cone of vision is what keeps you alive — so use it when you can afford to see less. See [BALANCE.md](BALANCE.md) for the planner’s policy.
@@ -38,7 +46,7 @@ When the oil reaches 0 the lantern goes out: the light is a tiny cold ember of 2
 ## The stairs and the last door
 
 - Each floor has one stair, placed in the farthest room from your start. Walking onto it descends and raises the lantern to at least 22.
-- `.` listens: within 7 steps the message strip names a direction and a rough distance ("the stair wind comes from the north — close").
+- `.` listens: within 7 grid spaces the message strip names a direction and a rough distance ("the stair wind comes from the north — close").
 - **Floor 5's stair is sealed**: a riveted iron hatch with `20` cut into the plate. Step on it with 20 oil and you pay, it flares, and you win. If you try with less, you stay beside the hatch and spend a turn. The message shows the price and how much oil you have.
 
 Remaining oil at the win is shown on the win screen; the run's stats (turns, kills, oil) are kept in the record.
