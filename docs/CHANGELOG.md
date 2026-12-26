@@ -1,5 +1,9 @@
 # Changelog
 
+## Touch pad
+
+- The on-screen pad shows on a coarse pointer only. A narrow mouse window keeps the keyboard layout and a larger board.
+
 ## The Iron Deep
 
 - Floor five’s walkable tiles are iron grating. The hatch stays a darker plate with the price on it.
