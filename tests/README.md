@@ -1,6 +1,6 @@
 # Lantern QA
 
-Nineteen Playwright scripts drive `../index.html` over `file://`. No mocks, no fixtures: they press keys, tap buttons, and read `G` back through the page.
+Twenty Playwright scripts drive `../index.html` over `file://`. No mocks, no fixtures: they press keys, tap buttons, and read `G` back through the page.
 
 ```sh
 npm ci

@@ -47,7 +47,7 @@ Press `.` or use the center of the touch pad to listen. The nearest audible conc
 
 - Each floor has one stair, placed in the farthest room from your start. Walking onto it descends and raises the lantern to at least 22.
 - `.` listens: within a taxicab distance of 7 cells, the message names a direction and a rough distance ("The stair wind comes from the north, close.").
-- **Floor 5's stair is sealed**: a riveted iron hatch with `20` cut into the plate. Step on it with 20 oil and you pay, it flares, and you win. If you try with less, you stay beside the hatch and spend a turn. The message shows the price and how much oil you have.
+- **Floor 5 is the Iron Deep.** The floor is grating, colder than the stone above, and the stair is a darker hatch with `20` on the plate. Paying opens the plates, then the result card. Reduced motion skips that wait. Short of the price, you stay beside the hatch and spend a turn.
 
 Remaining oil at the win is shown on the win screen; the run's stats (turns, kills, oil) are kept in the record.
 

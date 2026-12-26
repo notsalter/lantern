@@ -4,7 +4,7 @@ Run `cd tests && npm ci && npm test` on the current checkout with Playwright Chr
 
 | Check | Result |
 | --- | --- |
-| Full suite | 19/19 scripts passed |
+| Full suite | 20/20 scripts passed |
 | Start and play layout | 57 checks across seven viewport sizes, including a real touch swipe, arrival in the Cistern, keyboard disclosure, held Enter across death, and clipboard readback |
 | Fairness regressions | 13 failures reproduced in the original build; all 17 checks pass, including the opposing-corner regression |
 | Sealed hatch | Closed hatch spends a turn and leaves the player outside; exact payment wins |

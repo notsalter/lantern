@@ -1,5 +1,10 @@
 # Changelog
 
+## The Iron Deep
+
+- Floor five’s walkable tiles are iron grating. The hatch stays a darker plate with the price on it.
+- Paying the door records the win at once, shows the plates opening, then the result card. Reduced motion skips the wait.
+
 ## First light
 
 - Start and Daily are visible without scrolling. Optional Field notes hold the longer guide.
