@@ -5,7 +5,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](index.html)
 [![Single file](https://img.shields.io/badge/source-1%20file-000000.svg)](index.html)
-[![Playwright tests](https://img.shields.io/badge/tests-17%20scripts-45ba6e.svg)](docs/TESTING.md)
+[![Playwright tests](https://img.shields.io/badge/tests-18%20scripts-45ba6e.svg)](docs/TESTING.md)
 
 **[Documentation](docs/README.md)** · [How to play](docs/GAMEPLAY.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Balance record](docs/BALANCE.md)
 
@@ -17,7 +17,7 @@
 - **Learn three creatures, one per floor.** A walker hunts the light; a stalker keeps to the dark and strikes when the light can't find it; a pale thing is stone in the light and takes two strides a round in the dark. On floor four you meet the **moth**, which wants the flame and not you.
 - **Draw the hood.** A small, cold light that burns slower and lets the dark come closer, and the only thing that hides the lantern from a moth. Knowing when to hood is a timing decision, not a free saving.
 - **Pay the last door.** Floor five's stair is sealed in iron; it drinks 20 measures of oil to open. Reach it full and you walk out. Reach it dry and you have one flask left to decide about.
-- **Listen.** `.` waits and tells you which way the stair wind comes from when it's near. You can also just count.
+- **Listen.** `.` spends a turn to hear the stairs and nearby creatures hidden from the lantern. On floor three, shallow water carries their footsteps farther. [See the Cistern](docs/assets/cistern.png).
 - **Read the record.** Best run and the last ten runs live in `localStorage` under `lantern.v1`; the daily seed is derived from today's date; win and death screens copy a one-line result.
 
 ## How it works
@@ -41,7 +41,7 @@ Open [`index.html`](index.html) in a browser. That's it.
 | Key | Does |
 | --- | --- |
 | `wasd` / arrows | move one cell, one turn |
-| `.` or space | wait a turn, listen for the stair |
+| `.` or space | wait a turn, listen for the stairs or hidden creatures |
 | `h` | draw / raise the hood |
 | `r` | new run |
 | `m` | sound on / off |
@@ -65,7 +65,7 @@ On phones, use the D-pad or swipe the map. The landscape play view puts the cont
 | [docs/TESTING.md](docs/TESTING.md) | how to run the suite, what each script proves |
 | [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md) | the recorded numbers from the last full run |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | what got added, in order, and what was rejected |
-| [docs/assets/](docs/assets/) | the nine screenshots used here |
+| [docs/assets/](docs/assets/) | game screenshots |
 
 ## Limits
 

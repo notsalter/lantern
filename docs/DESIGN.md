@@ -2,7 +2,7 @@
 
 ## The specific things
 
-- **One file, no dependencies.** `index.html` is the game: markup, CSS, one `<script>`, about 97 KB. No build step, no network, opens over `file://`. That constraint is why the game exists at all — it can be a tab.
+- **One file, no dependencies.** `index.html` is the game: markup, CSS, one `<script>`, about 103 KB. No build step, no network, opens over `file://`. That constraint is why the game exists at all — it can be a tab.
 - **One state object.** `G` holds everything the rules need; `newGame(seed)` rebuilds it; model functions (`generateFloor`, `tryMovePlayer`, `endTurn`, `computeLightField`) are pure enough to drive from the console. Seeded runs replay identically.
 - **The light is the main character.** The lit region is a polygon traced by exact grid-DDA rays from the lantern to every nearby wall corner plus a circle sample ring, clipped and filled with a radial falloff tinted by a `warmth()` value (amber when full, steel-blue when hooded, grey when out). Walls and pillars throw hard shadows. A separate flat cold slate wash is drawn under seen-but-unlit cells: memory, not fog.
 - **Three states of dark.** Unseen is black. Seen is cold, flat slate. Lit is warm with falloff. The whole map reads at a glance from those three values without a single label.
@@ -31,7 +31,13 @@ Creatures differ by **silhouette** as well as colour: walker is low and wide wit
 
 ## Sound
 
-Procedural WebAudio only. `ensureAudio()` opens an `AudioContext` on the first gesture; **mute never opens one at all**. Per floor: a low drone (48 Hz at the top down to 36 Hz at the bottom, a fifth added from the midpoint, slow detune LFOs), five footstep timbres. Per creature: a proximity cue distinct by type that only sounds when the creature crosses into a closer band. Heartbeat deepens as oil falls. A low `seal` for the last door. All 17 cues render non-zero through `OfflineAudioContext`.
+Procedural WebAudio only. `ensureAudio()` opens an `AudioContext` on the first gesture; **mute never opens one at all**. Per floor: a low drone (48 Hz at the top down to 36 Hz at the bottom, a fifth added from the midpoint, slow detune LFOs), five footstep timbres. Per creature: a proximity cue distinct by type that only sounds when the creature crosses into a closer band. Heartbeat deepens as oil falls. A low `seal` for the last door. All 20 cues render non-zero through `OfflineAudioContext`.
+
+## Water and listening
+
+The Cistern adds a deterministic layer of water to generated rooms without modifying the collision map. Muted blue-green separates shallow water from the dry stone, shoreline bands show its edge, and broken amber streaks tie the reflection to the lantern. A cached path clips reflections and footstep rings to water. Both are drawn under the regular shadow mask; a dark room cannot show them. Reduced motion keeps still reflections and skips wakes.
+
+Listening searches a small number of walkable tiles, independent of the rendered frame. The player gets a passage direction and text, not an enemy marker. Water extends the sound range, not the reach of the lantern or the movement of enemies. The wet step and distant water cues are procedural sound effects.
 
 ## Discovery and motion
 

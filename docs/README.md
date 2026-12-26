@@ -7,10 +7,10 @@ Start with the [project README](../README.md) for what Lantern is and how to ope
 | [GAMEPLAY.md](GAMEPLAY.md) | the rules: the turn, the light, the four creatures, the hood, the seal, the record |
 | [DESIGN.md](DESIGN.md) | the light engine, palette, motion, sound, accessibility, and what was rejected |
 | [BALANCE.md](BALANCE.md) | the constants, the three bots, the sweeps and the plateau |
-| [TESTING.md](TESTING.md) | how to run the suite, what each of the 17 scripts proves |
+| [TESTING.md](TESTING.md) | how to run the suite, what each of the 18 scripts proves |
 | [TEST_EVIDENCE.md](TEST_EVIDENCE.md) | the recorded numbers from the last full run |
 | [CHANGELOG.md](CHANGELOG.md) | what got added, in order, and what was rejected |
-| [assets/](assets/) | the nine screenshots |
+| [assets/](assets/) | game screenshots |
 
 ## Reading order for a change
 

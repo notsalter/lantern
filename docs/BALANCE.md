@@ -30,7 +30,7 @@ The figures below come from the shipped model with drawing and audio disabled. E
 | Explorer | 28 | 14% | 13 | 208 | 10.21 |
 | Planner | 105 | 52.5% | 0 | 110 | 5.19 |
 
-Incomplete means the policy stopped without winning or dying. It counts as a non-win but not as a death. The game's fuel values did not change in this pass.
+Incomplete means the policy stopped without winning or dying. It counts as a non-win but not as a death. The game's fuel values did not change in this pass. The Cistern's follow-up sweep returned identical results for every seed and policy; the existing bots don't use the new hints to choose their paths.
 
 The original release documented 8%, 30%, and 62.5%. Those figures allowed the bots to strike diagonally, an action the player cannot take, and the explorer could benefit from tiles incorrectly revealed through walls. Treat the older hood and economy sweeps as historical, not calibration for this build. A separate check on the old build with legal inputs put the planner at 22%.
 

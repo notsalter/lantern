@@ -1,5 +1,11 @@
 # Changelog
 
+## The Cistern
+
+- Floor three has shallow water, dry passages, reflections and ripples. Walking through water costs the same as walking over stone.
+- Listening can give the first passage direction toward a concealed creature. Water carries footsteps farther, walls block sound, and text cues work on mute.
+- The new browser checks confirm that shadows hide ripples and reduced motion keeps the water still.
+
 ## Fairness and replay
 
 - Four-way strikes and no shared player/enemy cell. Measuring the same legal inputs the player has replaces the old bot baseline.
